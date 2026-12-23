@@ -1,0 +1,6 @@
+{
+  "name": "Indian Street Fighters: MMA Expansion",
+  "description": "A unified 3D satirical street fighting and professional MMA Octagon game featuring 11 martial arts styles, grappling, ground combat, submissions, weapons, Bengali crowd reactions, and TPP/Side-View cameras.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
