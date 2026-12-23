@@ -227,42 +227,50 @@ export function CharacterSelectScreen({
     isFighterUnlocked(config.opponentFighter, progression);
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-[#090b10] text-zinc-100">
+    <div className="fixed inset-0 z-40 flex h-[100dvh] w-full flex-col overflow-hidden bg-[#090b10] text-zinc-100">
       {/* Top Category & Filter Strip */}
       <header
-        className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0d1017] px-3 py-2.5 sm:px-5"
+        className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-white/10 bg-[#0d1017] px-2.5 py-1.5 sm:px-5 sm:py-2.5 lg:gap-2 [@media(max-height:540px)_and_(max-width:1023px)]:flex-nowrap [@media(max-height:540px)_and_(max-width:1023px)]:py-1"
         style={{
-          paddingLeft: 'max(12px, env(safe-area-inset-left))',
-          paddingRight: 'max(12px, env(safe-area-inset-right))',
-          paddingTop: 'max(8px, env(safe-area-inset-top))',
+          paddingLeft: 'max(10px, env(safe-area-inset-left))',
+          paddingRight: 'max(10px, env(safe-area-inset-right))',
+          paddingTop: 'max(6px, env(safe-area-inset-top))',
         }}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <button
             type="button"
             onClick={onBack}
-            className="flex items-center gap-1 rounded-md border border-white/15 bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-zinc-800 whitespace-nowrap shrink-0"
+            className="flex items-center gap-1 rounded-md border border-white/15 bg-zinc-900 px-2 py-1 sm:px-2.5 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-zinc-200 hover:bg-zinc-800 whitespace-nowrap shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back</span>
           </button>
-          <span className="font-display text-xl font-extrabold tracking-wide text-white whitespace-nowrap shrink-0">
+          <span className="font-display text-base sm:text-xl font-extrabold tracking-wide text-white whitespace-nowrap shrink-0">
             Fighter Select
           </span>
-          <span className="hidden md:inline text-xs text-zinc-400">
+          <span className="hidden md:inline text-xs text-zinc-400 whitespace-nowrap shrink-0">
             · {progression.unlockedIds.length}/6 Unlocked ·{' '}
             <strong className="text-amber-400 font-mono-tab">{progression.credits} CR</strong>
           </span>
         </div>
 
+        {/* Mobile Fullscreen shortcut keeps top-right corner reachable even when filters scroll */}
+        <div className="flex lg:hidden items-center gap-1 shrink-0 order-2 [@media(max-height:540px)_and_(max-width:1023px)]:order-3">
+          <FullscreenButton
+            isFullscreen={isFullscreen}
+            onToggle={onToggleFullscreen}
+          />
+        </div>
+
         {/* Category Filter Tabs */}
-        <nav className="flex items-center gap-1 overflow-x-auto">
+        <nav className="order-3 flex w-full items-center gap-1 overflow-x-auto touch-pan-x lg:order-none lg:w-auto [@media(max-height:540px)_and_(max-width:1023px)]:order-2 [@media(max-height:540px)_and_(max-width:1023px)]:w-auto [@media(max-height:540px)_and_(max-width:1023px)]:min-w-0 [@media(max-height:540px)_and_(max-width:1023px)]:flex-1">
           {CATEGORY_ORDER.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setCategory(cat)}
-              className={`rounded-sm px-2.5 py-1.5 text-[11px] font-bold tracking-wide transition-colors whitespace-nowrap shrink-0 ${
+              className={`rounded-sm px-2 py-1 sm:px-2.5 sm:py-1.5 text-[10px] sm:text-[11px] font-bold tracking-wide transition-colors whitespace-nowrap shrink-0 ${
                 category === cat
                   ? 'bg-amber-500 text-zinc-950'
                   : 'text-zinc-300 hover:bg-white/10 hover:text-white'
@@ -274,22 +282,22 @@ export function CharacterSelectScreen({
         </nav>
 
         {/* Search / Sort / Unlock Filters */}
-        <div className="flex items-center gap-1.5">
-          <div className="relative">
+        <div className="order-4 flex w-full items-center gap-1.5 overflow-x-auto touch-pan-x lg:order-none lg:w-auto [@media(max-height:540px)_and_(max-width:1023px)]:hidden">
+          <div className="relative shrink-0">
             <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search fighter..."
-              className="w-32 sm:w-36 rounded border border-white/12 bg-zinc-900 pl-7 pr-2 py-1 text-[11px] text-white placeholder:text-zinc-500 focus:border-amber-500 focus:outline-none"
+              className="w-28 sm:w-36 rounded border border-white/12 bg-zinc-900 pl-7 pr-2 py-1 text-[11px] text-white placeholder:text-zinc-500 focus:border-amber-500 focus:outline-none"
             />
           </div>
           <select
             aria-label="Sort fighters"
             value={sortKey}
             onChange={(e) => setSortKey(e.target.value as SortKey)}
-            className="rounded border border-white/12 bg-zinc-900 px-2 py-1 text-[11px] text-zinc-200"
+            className="shrink-0 rounded border border-white/12 bg-zinc-900 px-2 py-1 text-[11px] text-zinc-200"
           >
             <option value="roster">Order: #01–06</option>
             <option value="name">Name</option>
@@ -302,35 +310,40 @@ export function CharacterSelectScreen({
             aria-label="Filter unlock status"
             value={unlockFilter}
             onChange={(e) => setUnlockFilter(e.target.value as UnlockFilter)}
-            className="rounded border border-white/12 bg-zinc-900 px-2 py-1 text-[11px] text-zinc-200"
+            className="shrink-0 rounded border border-white/12 bg-zinc-900 px-2 py-1 text-[11px] text-zinc-200"
           >
             <option value="all">All</option>
             <option value="unlocked">Unlocked</option>
             <option value="locked">Locked</option>
           </select>
-          <FullscreenButton
-            isFullscreen={isFullscreen}
-            onToggle={onToggleFullscreen}
-          />
+          <div className="hidden lg:flex shrink-0">
+            <FullscreenButton
+              isFullscreen={isFullscreen}
+              onToggle={onToggleFullscreen}
+            />
+          </div>
         </div>
       </header>
 
-      {/* Main 3-Column Fighting-Game Selection Stage */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[290px_1fr_290px]">
+      {/* Main 3-Column Fighting-Game Selection Stage (Desktop unchanged; mobile portrait stacks cleanly; mobile landscape uses 2 columns side-by-side) */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden [@media(max-height:540px)_and_(max-width:1023px)]:grid [@media(max-height:540px)_and_(max-width:1023px)]:grid-cols-[248px_1fr] lg:grid lg:grid-cols-[290px_1fr_290px]">
         {/* LEFT PANEL: 6-Character Roster Grid */}
-        <aside className="modal-scroll flex flex-col border-b border-white/10 bg-[#0d1017]/90 lg:border-b-0 lg:border-r lg:overflow-y-auto">
-          <div className="flex items-center justify-between border-b border-white/10 px-3 py-2 text-[11px]">
-            <span className="font-semibold text-zinc-400">
+        <aside className="modal-scroll flex shrink-0 flex-col border-b border-white/10 bg-[#0d1017]/90 [@media(max-height:540px)_and_(max-width:1023px)]:min-h-0 [@media(max-height:540px)_and_(max-width:1023px)]:border-b-0 [@media(max-height:540px)_and_(max-width:1023px)]:border-r lg:min-h-0 lg:border-b-0 lg:border-r lg:overflow-y-auto">
+          <div
+            className="flex items-center justify-between gap-1 border-b border-white/10 px-2.5 py-1.5 sm:px-3 sm:py-2 text-[10px] sm:text-[11px] shrink-0"
+            style={{ paddingLeft: 'max(10px, env(safe-area-inset-left))' }}
+          >
+            <span className="font-semibold text-zinc-400 truncate [@media(max-height:540px)_and_(max-width:1023px)]:hidden">
               Showing {filteredRoster.length} fighters
             </span>
-            <div className="flex gap-1">
+            <div className="flex gap-1 shrink-0 [@media(max-height:540px)_and_(max-width:1023px)]:w-full [@media(max-height:540px)_and_(max-width:1023px)]:justify-between">
               <button
                 type="button"
                 onClick={() => {
                   setSlotTarget('player');
                   setFocusedId(config.playerFighter);
                 }}
-                className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                className={`rounded px-1.5 py-0.5 sm:px-2 text-[10px] font-bold whitespace-nowrap ${
                   slotTarget === 'player'
                     ? 'bg-amber-500 text-zinc-950'
                     : 'bg-zinc-800 text-zinc-400 hover:text-white'
@@ -344,7 +357,7 @@ export function CharacterSelectScreen({
                   setSlotTarget('opponent');
                   setFocusedId(config.opponentFighter);
                 }}
-                className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                className={`rounded px-1.5 py-0.5 sm:px-2 text-[10px] font-bold whitespace-nowrap ${
                   slotTarget === 'opponent'
                     ? 'bg-sky-500 text-zinc-950'
                     : 'bg-zinc-800 text-zinc-400 hover:text-white'
@@ -355,7 +368,10 @@ export function CharacterSelectScreen({
             </div>
           </div>
 
-          <div className="grid max-h-40 grid-cols-2 gap-1.5 overflow-y-auto p-2.5 sm:grid-cols-4 lg:max-h-none lg:grid-cols-2">
+          <div
+            className="modal-scroll grid max-h-[146px] grid-cols-2 gap-1.5 overflow-y-auto touch-pan-y p-2 sm:grid-cols-3 sm:p-2.5 [@media(max-height:540px)_and_(max-width:1023px)]:max-h-none [@media(max-height:540px)_and_(max-width:1023px)]:min-h-0 [@media(max-height:540px)_and_(max-width:1023px)]:flex-1 [@media(max-height:540px)_and_(max-width:1023px)]:grid-cols-2 lg:max-h-none lg:grid-cols-2"
+            style={{ paddingLeft: 'max(8px, env(safe-area-inset-left))' }}
+          >
             {filteredRoster.map((c) => {
               const unlocked = isFighterUnlocked(c.id, progression);
               const isFocused = focusedId === c.id;
@@ -413,7 +429,7 @@ export function CharacterSelectScreen({
         </aside>
 
         {/* CENTER PANEL: Dominant Real-Time 3D Character Showcase */}
-        <main className="relative flex min-h-[280px] flex-1 flex-col overflow-hidden bg-[#0b0d12]">
+        <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#0b0d12]">
           <CharacterShowcase3D
             ref={showcaseRef}
             fighterId={focusedId}
@@ -425,8 +441,8 @@ export function CharacterSelectScreen({
           />
 
           {/* Top-center subtle character title over 3D viewport */}
-          <div className="pointer-events-none absolute inset-x-0 top-3 flex flex-col items-center px-3 text-center">
-            <div className="flex items-center gap-2 text-[10px] font-bold tracking-widest text-amber-400">
+          <div className="pointer-events-none absolute inset-x-0 top-1.5 sm:top-3 flex flex-col items-center px-10 text-center">
+            <div className="flex items-center gap-1.5 sm:gap-2 text-[9px] sm:text-[10px] font-bold tracking-widest text-amber-400">
               <span>#{focusedSpec.rosterNumber}</span>
               <span>·</span>
               <span>{CATEGORY_LABELS[focusedSpec.category].toUpperCase()}</span>
@@ -435,7 +451,7 @@ export function CharacterSelectScreen({
                 {focusedSpec.rarity.toUpperCase()}
               </span>
             </div>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-wide text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)]">
+            <h1 className="font-display text-xl sm:text-4xl [@media(max-height:540px)_and_(max-width:1023px)]:text-xl font-extrabold leading-tight tracking-wide text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)]">
               {focusedSpec.name}
             </h1>
           </div>
@@ -500,9 +516,10 @@ export function CharacterSelectScreen({
           </div>
 
           {/* Subtle control hint along bottom edge of 3D stage */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-2.5 flex flex-col items-center px-2">
-            <p className="rounded bg-zinc-950/75 px-3 py-1 text-[10px] text-zinc-400">
-              Drag/Swipe to rotate · Scroll/Pinch to zoom · Controller: Stick rotate, LB/RB roster, A select
+          <div className="pointer-events-none absolute inset-x-0 bottom-1.5 sm:bottom-2.5 flex flex-col items-center px-2">
+            <p className="rounded bg-zinc-950/75 px-2.5 py-0.5 sm:px-3 sm:py-1 text-[9px] sm:text-[10px] text-zinc-400 text-center">
+              <span className="lg:hidden">Drag to rotate · Pinch to zoom</span>
+              <span className="hidden lg:inline">Drag/Swipe to rotate · Scroll/Pinch to zoom · Controller: Stick rotate, LB/RB roster, A select</span>
             </p>
           </div>
         </main>
@@ -582,7 +599,7 @@ export function CharacterSelectScreen({
 
       {/* Bio Drawer for mobile / narrow screens */}
       {showBioDrawer && (
-        <div className="fixed inset-x-3 bottom-24 z-50 rounded-lg border border-white/15 bg-[#12141a] p-4 shadow-2xl lg:hidden">
+        <div className="modal-scroll fixed inset-x-3 bottom-20 z-50 max-h-[60dvh] overflow-y-auto touch-pan-y rounded-lg border border-white/15 bg-[#12141a] p-3.5 sm:p-4 shadow-2xl lg:hidden">
           <div className="flex items-center justify-between">
             <strong className="font-display text-lg text-white">{focusedSpec.name}</strong>
             <button
@@ -605,11 +622,18 @@ export function CharacterSelectScreen({
       )}
 
       {/* BOTTOM PANEL: Clean Fighter Options (Costume, Arena, Camera, Difficulty, Rounds & Start Match) */}
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-[#0d1017] px-3 py-2.5 sm:px-5">
-        <div className="flex flex-wrap items-center gap-2">
+      <footer
+        className="flex shrink-0 flex-col gap-1.5 border-t border-white/10 bg-[#0d1017] px-2.5 py-2 sm:px-5 sm:py-2.5 [@media(max-height:540px)_and_(max-width:1023px)]:flex-row [@media(max-height:540px)_and_(max-width:1023px)]:items-center [@media(max-height:540px)_and_(max-width:1023px)]:justify-between [@media(max-height:540px)_and_(max-width:1023px)]:py-1.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-2"
+        style={{
+          paddingLeft: 'max(10px, env(safe-area-inset-left))',
+          paddingRight: 'max(10px, env(safe-area-inset-right))',
+          paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
+        }}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 overflow-x-auto touch-pan-x pb-0.5 lg:flex-initial lg:overflow-visible lg:flex-wrap lg:pb-0">
           {/* Costume Swatch Picker */}
-          <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
-            <span>Costume:</span>
+          <div className="flex shrink-0 items-center gap-1.5 text-[11px] text-zinc-400">
+            <span className="hidden sm:inline">Costume:</span>
             {focusedSpec.costumes.map((cos, idx) => (
               <button
                 key={cos.id}
@@ -622,7 +646,7 @@ export function CharacterSelectScreen({
                       : { ...prev, opponentCostume: idx }
                   )
                 }
-                className={`h-6 w-6 rounded-sm border-2 transition-transform ${
+                className={`h-6 w-6 shrink-0 rounded-sm border-2 transition-transform ${
                   activeCostumeIdx === idx
                     ? 'scale-110 border-amber-400'
                     : 'border-white/20 hover:border-white/60'
@@ -639,19 +663,19 @@ export function CharacterSelectScreen({
             aria-label="Arena"
             value={config.arena}
             onChange={(e) => setConfig({ ...config, arena: e.target.value as ArenaId })}
-            className="rounded border border-white/15 bg-zinc-900 px-2 py-1.5 text-[11px] text-zinc-200"
+            className="shrink-0 rounded border border-white/15 bg-zinc-900 px-2 py-1 sm:py-1.5 text-[11px] text-zinc-200"
           >
             <option value="octagon">MMA Octagon</option>
             <option value="street">Indian Street</option>
           </select>
 
-          <div className="flex items-center rounded border border-white/15 bg-zinc-900 p-0.5" role="group" aria-label="Camera mode">
+          <div className="flex shrink-0 items-center rounded border border-white/15 bg-zinc-900 p-0.5" role="group" aria-label="Camera mode">
             {(['tpp', 'side', 'fpp'] as CameraMode[]).map((cm) => (
               <button
                 key={cm}
                 type="button"
                 onClick={() => setConfig({ ...config, cameraMode: cm })}
-                className={`rounded-sm px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide transition-colors ${
+                className={`rounded-sm px-2 py-1 text-[10px] sm:px-2.5 sm:text-[11px] font-bold uppercase tracking-wide transition-colors ${
                   config.cameraMode === cm
                     ? 'bg-amber-500 text-zinc-950'
                     : 'text-zinc-300 hover:text-white'
@@ -666,7 +690,7 @@ export function CharacterSelectScreen({
             aria-label="AI difficulty"
             value={config.difficulty}
             onChange={(e) => setConfig({ ...config, difficulty: e.target.value as AIDifficulty })}
-            className="rounded border border-white/15 bg-zinc-900 px-2 py-1.5 text-[11px] font-semibold text-amber-300"
+            className="shrink-0 rounded border border-white/15 bg-zinc-900 px-2 py-1 sm:py-1.5 text-[11px] font-semibold text-amber-300"
           >
             {DIFFICULTY_LIST.map((d) => (
               <option key={d.id} value={d.id}>
@@ -679,7 +703,7 @@ export function CharacterSelectScreen({
             aria-label="Match rounds"
             value={config.roundCount}
             onChange={(e) => setConfig({ ...config, roundCount: Number(e.target.value) as 3 | 5 | 10 })}
-            className="rounded border border-white/15 bg-zinc-900 px-2 py-1.5 text-[11px] font-semibold text-sky-300"
+            className="shrink-0 rounded border border-white/15 bg-zinc-900 px-2 py-1 sm:py-1.5 text-[11px] font-semibold text-sky-300"
           >
             <option value={3}>3 Rds (3:00)</option>
             <option value={5}>5 Rds (3:00)</option>
@@ -689,22 +713,22 @@ export function CharacterSelectScreen({
           <button
             type="button"
             onClick={() => setShowBioDrawer((v) => !v)}
-            className="flex lg:hidden items-center gap-1 rounded border border-white/15 bg-zinc-900 px-2 py-1.5 text-[11px] text-zinc-200"
+            className="flex shrink-0 lg:hidden items-center gap-1 rounded border border-white/15 bg-zinc-900 px-2 py-1 sm:py-1.5 text-[11px] text-zinc-200"
           >
             <Info className="h-3.5 w-3.5" />
             <span>Info</span>
           </button>
         </div>
 
-        {/* Confirm & Start Match CTAs */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Confirm & Start Match CTAs — always visible & unclipped on all mobile screen sizes */}
+        <div className="flex shrink-0 items-center justify-end gap-2">
           <button
             type="button"
             disabled={!focusedUnlocked}
             onClick={handleConfirmFighter}
-            className="flex items-center gap-1.5 rounded-md border border-amber-500/60 bg-zinc-900 px-3.5 py-2 text-xs font-bold text-amber-400 hover:bg-amber-500/15 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-md border border-amber-500/60 bg-zinc-900 px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-bold text-amber-400 hover:bg-amber-500/15 disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
           >
-            <Check className="h-3.5 w-3.5" />
+            <Check className="h-3.5 w-3.5 shrink-0" />
             <span>{slotTarget === 'player' ? 'Select P1' : 'Select CPU'}</span>
           </button>
 
@@ -712,9 +736,9 @@ export function CharacterSelectScreen({
             type="button"
             disabled={!canStart}
             onClick={() => onStartMatch(config)}
-            className="flex items-center gap-1.5 rounded-md bg-amber-500 px-5 py-2 text-xs font-extrabold tracking-wide text-zinc-950 hover:bg-amber-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-md bg-amber-500 px-4 py-1.5 sm:px-5 sm:py-2 text-xs font-extrabold tracking-wide text-zinc-950 hover:bg-amber-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
           >
-            {canStart ? <Play className="h-3.5 w-3.5 fill-current" /> : <Sparkles className="h-3.5 w-3.5" />}
+            {canStart ? <Play className="h-3.5 w-3.5 shrink-0 fill-current" /> : <Sparkles className="h-3.5 w-3.5 shrink-0" />}
             <span>Start Match</span>
           </button>
         </div>

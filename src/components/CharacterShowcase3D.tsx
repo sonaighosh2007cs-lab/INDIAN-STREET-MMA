@@ -254,6 +254,11 @@ export const CharacterShowcase3D = forwardRef<CharacterShowcaseHandle, Character
       dom.addEventListener('touchmove', onTouchMove, { passive: true });
       dom.addEventListener('touchend', onTouchEnd);
       window.addEventListener('resize', onResize);
+      const ro =
+        typeof ResizeObserver !== 'undefined'
+          ? new ResizeObserver(() => onResize())
+          : null;
+      ro?.observe(container);
 
       let frameId = 0;
       let disposed = false;
@@ -362,6 +367,7 @@ export const CharacterShowcase3D = forwardRef<CharacterShowcaseHandle, Character
         dom.removeEventListener('touchmove', onTouchMove);
         dom.removeEventListener('touchend', onTouchEnd);
         window.removeEventListener('resize', onResize);
+        ro?.disconnect();
         if (stateRef.current.rig) {
           stateRef.current.rig.dispose();
           stateRef.current.rig = null;
