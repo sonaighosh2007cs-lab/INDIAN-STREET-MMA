@@ -60,6 +60,7 @@ const _fppHeadWorld = new THREE.Vector3();
 const _fppOppWorld = new THREE.Vector3();
 const _fppFwd = new THREE.Vector3();
 const _fppRight = new THREE.Vector3();
+const _limbWorld = new THREE.Vector3();
 
 interface Particle {
   mesh: THREE.Mesh;
@@ -1927,7 +1928,7 @@ export class FightingGameEngine {
     }
 
     if (action === 'grapple') {
-      if (dist <= 2.3) {
+      if (dist <= 1.45) {
         this.faceOpponent(actor, target);
         this.faceOpponent(target, actor);
         actor.state = 'clinch_hold';
@@ -1946,7 +1947,7 @@ export class FightingGameEngine {
     }
 
     if (action === 'takedown') {
-      if (dist <= 2.95) {
+      if (dist <= 1.85) {
         this.beginTakedown(actor, target);
       } else {
         this.faceOpponent(actor, target);
@@ -1954,8 +1955,8 @@ export class FightingGameEngine {
         actor.stateTime = 0;
         actor.stateDuration = 0.48;
         actor.takedownType = 'level_change';
-        actor.vx = Math.sin(actor.yaw) * 6.5;
-        actor.vz = Math.cos(actor.yaw) * 6.5;
+        actor.vx = Math.sin(actor.yaw) * 5.2;
+        actor.vz = Math.cos(actor.yaw) * 5.2;
         this.sound.playWhoosh(0.8);
       }
       return;
@@ -2304,29 +2305,146 @@ export class FightingGameEngine {
     this.refereeCallout = '';
   }
 
+  private isKickVariant(variant: StrikeVariant): boolean {
+    return variant.includes('kick') || variant === 'sanda_sweep';
+  }
+
+  private isSweepingStrike(variant: StrikeVariant): boolean {
+    return (
+      variant === 'left_hook' ||
+      variant === 'right_hook' ||
+      variant === 'body_shot' ||
+      variant === 'back_fist' ||
+      variant === 'spinning_back_fist' ||
+      variant === 'roundhouse_kick' ||
+      variant === 'low_kick' ||
+      variant === 'sanda_sweep' ||
+      variant === 'high_kick' ||
+      variant === 'spinning_kick' ||
+      variant === 'spinning_back_kick' ||
+      variant === 'turning_kick_180' ||
+      variant === 'spinning_kick_360' ||
+      variant === 'aerial_turning_kick' ||
+      variant === 'weapon_swing'
+    );
+  }
+
+  private computeEffectiveReach(
+    attacker: FighterRuntimeState,
+    variant: StrikeVariant,
+    isWeapon: boolean
+  ): number {
+    const timing = STRIKE_TIMINGS[variant];
+    const charSpec = CHARACTERS[attacker.fighterId];
+    if (isWeapon) {
+      return timing.reach + WEAPONS[attacker.weapon].reach;
+    }
+    if (attacker.state === 'ground_strike') {
+      return timing.reach;
+    }
+    const anatomyScale = this.isKickVariant(variant)
+      ? THREE.MathUtils.clamp(charSpec.legScale, 0.94, 1.07)
+      : THREE.MathUtils.clamp((charSpec.heightScale + charSpec.shoulderScale) * 0.5, 0.94, 1.06);
+    return timing.reach * anatomyScale;
+  }
+
+  private getStrikingLimbObject(
+    rig: FighterRig,
+    variant: StrikeVariant,
+    isWeapon: boolean
+  ): { limb: THREE.Object3D; hitRadius: number } {
+    if (isWeapon) {
+      return { limb: rig.weaponMount, hitRadius: 0.44 };
+    }
+    if (variant === 'elbow') {
+      return { limb: rig.elbowR, hitRadius: 0.38 };
+    }
+    if (variant === 'knee' || variant === 'clinch_knee') {
+      return { limb: rig.kneeR, hitRadius: 0.38 };
+    }
+    if (this.isKickVariant(variant)) {
+      return { limb: rig.footR, hitRadius: 0.44 };
+    }
+    if (
+      variant === 'jab' ||
+      variant === 'left_hook' ||
+      variant === 'body_shot' ||
+      variant === 'back_fist' ||
+      variant === 'ground_pound_left'
+    ) {
+      return { limb: rig.handL, hitRadius: 0.40 };
+    }
+    return { limb: rig.handR, hitRadius: 0.40 };
+  }
+
   private applyStrikeDamage(attacker: FighterRuntimeState, defender: FighterRuntimeState): boolean {
     const style = FIGHTING_STYLES[attacker.style];
     const charSpec = CHARACTERS[attacker.fighterId];
+    const defSpec = CHARACTERS[defender.fighterId];
     const weaponSpec = WEAPONS[attacker.weapon];
     const isWeapon = attacker.state === 'weapon_strike';
-    const timing = attacker.activeStrike ? STRIKE_TIMINGS[attacker.activeStrike] : STRIKE_TIMINGS.jab;
+    const variant: StrikeVariant = attacker.activeStrike ?? 'jab';
+    const timing = STRIKE_TIMINGS[variant];
     const isHeavy = isWeapon || timing.isHeavy;
 
-    // 1. Exact per-strike reach check (never register hits visually out of range!)
-    const reach = isWeapon ? timing.reach + weaponSpec.reach : timing.reach;
+    // 1. Exact anatomy-scaled per-strike reach check (never register hits visually out of range!)
+    const reach = this.computeEffectiveReach(attacker, variant, isWeapon);
     const dist = this.distanceBetween(attacker, defender);
     if (dist > reach) return false;
 
-    // 2. Facing-cone validation (prevents hits registering behind the attacker)
+    // 2. Tight facing-cone validation (prevents hits registering behind or far off to the side)
     if (dist > 0.25 && attacker.state !== 'ground_strike') {
       const toDefX = (defender.x - attacker.x) / dist;
       const toDefZ = (defender.z - attacker.z) / dist;
       const fwdX = Math.sin(attacker.yaw);
       const fwdZ = Math.cos(attacker.yaw);
-      if (toDefX * fwdX + toDefZ * fwdZ < 0.28) return false;
+      const minDot = this.isSweepingStrike(variant) ? 0.48 : 0.68;
+      if (toDefX * fwdX + toDefZ * fwdZ < minDot) return false;
     }
 
-    // 3. Valid dodge evasion
+    // 3. Live 3D limb world hitbox check matching the animated bone against the defender body cylinder
+    const floorY = this.getFloorY();
+    const isGroundTarget =
+      defender.state === 'ground_bottom' || defender.state === 'ground_defense';
+    let contactX = (attacker.x + defender.x) * 0.5;
+    let contactZ = (attacker.z + defender.z) * 0.5;
+    const isBodyShot = variant === 'body_shot';
+    let contactY = floorY + (isGroundTarget ? 0.52 : isBodyShot ? 1.05 : 1.35);
+
+    const isSpinningVariant =
+      variant === 'spinning_back_fist' ||
+      variant === 'spinning_kick' ||
+      variant === 'spinning_back_kick' ||
+      variant === 'turning_kick_180' ||
+      variant === 'spinning_kick_360' ||
+      variant === 'back_kick' ||
+      variant === 'aerial_turning_kick';
+
+    if (attacker.state !== 'ground_strike' && !isGroundTarget) {
+      const attackerRig = attacker.id === 'player' ? this.playerRig : this.opponentRig;
+      attackerRig.root.position.set(attacker.x, attacker.y, attacker.z);
+      attackerRig.root.rotation.y = attacker.yaw;
+      attackerRig.root.updateMatrixWorld(true);
+
+      const { limb, hitRadius } = this.getStrikingLimbObject(attackerRig, variant, isWeapon);
+      limb.getWorldPosition(_limbWorld);
+
+      const defHeight = 1.85 * defSpec.heightScale;
+      if (_limbWorld.y < floorY - 0.05 || _limbWorld.y > floorY + defHeight + 0.42) return false;
+
+      if (!isSpinningVariant) {
+        const defenderBodyRadius = 0.28 * THREE.MathUtils.lerp(1, defSpec.shoulderScale, 0.25);
+        const maxLimbDist = defenderBodyRadius + hitRadius + (isWeapon ? weaponSpec.reach : 0);
+        const horizLimbDist = Math.hypot(_limbWorld.x - defender.x, _limbWorld.z - defender.z);
+        if (horizLimbDist > maxLimbDist) return false;
+        contactX = THREE.MathUtils.lerp(_limbWorld.x, defender.x, 0.35);
+        contactZ = THREE.MathUtils.lerp(_limbWorld.z, defender.z, 0.35);
+      }
+
+      contactY = THREE.MathUtils.clamp(_limbWorld.y, floorY + 0.35, floorY + defHeight);
+    }
+
+    // 4. Valid dodge evasion
     if (defender.state === 'dodge') {
       if (attacker.id === 'player') this.lastMoveLabel = 'Evaded!';
       return true;
@@ -2336,17 +2454,14 @@ export class FightingGameEngine {
     const baseDmg = isWeapon ? timing.damage + weaponSpec.damageBonus : timing.damage;
     const staminaDmgScale = isHeavy ? atkPerf.heavyMult : atkPerf.powerMult;
     let dmg = baseDmg * style.powerMult * charSpec.basePower * staminaDmgScale;
-    const isGroundTarget =
-      defender.state === 'ground_bottom' || defender.state === 'ground_defense';
     const isBlocked =
       defender.blocking &&
       defender.state !== 'clinch_strike' &&
       defender.state !== 'hitstun';
 
-    const midX = (attacker.x + defender.x) * 0.5;
-    const midZ = (attacker.z + defender.z) * 0.5;
-    const isBodyShot = attacker.activeStrike === 'body_shot';
-    const midY = this.getFloorY() + (isGroundTarget ? 0.52 : isBodyShot ? 1.05 : 1.35);
+    const midX = contactX;
+    const midZ = contactZ;
+    const midY = contactY;
 
     const isLowThreat =
       attacker.activeStrike === 'low_kick' ||
@@ -2503,18 +2618,18 @@ export class FightingGameEngine {
 
   private checkRefereeStrikeCollision(attacker: FighterRuntimeState): boolean {
     if (this.config.arena !== 'octagon' || this.refereeHitTimer > 0) return false;
-    const timing = attacker.activeStrike ? STRIKE_TIMINGS[attacker.activeStrike] : STRIKE_TIMINGS.jab;
+    const variant: StrikeVariant = attacker.activeStrike ?? 'jab';
     const isWeapon = attacker.state === 'weapon_strike';
-    const reach = (isWeapon ? timing.reach + WEAPONS[attacker.weapon].reach : timing.reach) * 0.92;
+    const reach = this.computeEffectiveReach(attacker, variant, isWeapon) * 0.96;
     const rx = this.referee.root.position.x;
     const rz = this.referee.root.position.z;
     const dist = Math.hypot(rx - attacker.x, rz - attacker.z);
-    if (dist > Math.max(1.45, reach)) return false;
+    if (dist > reach) return false;
 
     const fwdX = Math.sin(attacker.yaw);
     const fwdZ = Math.cos(attacker.yaw);
     const dot = ((rx - attacker.x) / Math.max(0.01, dist)) * fwdX + ((rz - attacker.z) / Math.max(0.01, dist)) * fwdZ;
-    if (dot < 0.25) return false;
+    if (dot < 0.55) return false;
 
     // Real contact with the referee!
     this.refereeHitTimer = 1.75;
@@ -2704,9 +2819,13 @@ export class FightingGameEngine {
       if (this.aiRecentMoves.length > 3) this.aiRecentMoves.shift();
     };
 
+    const playerThreatRange =
+      player.weapon !== 'none' && modeSpec.allowWeapons
+        ? STRIKE_TIMINGS.weapon_swing.reach + WEAPONS[player.weapon].reach + 0.15
+        : 1.9;
     const playerStrikeActive =
       (player.state === 'strike' || player.state === 'weapon_strike' || player.state === 'takedown_atk') &&
-      dist <= 2.9;
+      dist <= playerThreatRange;
     const playerLowAttack =
       player.activeStrike === 'low_kick' ||
       player.activeStrike === 'body_shot' ||
@@ -2886,7 +3005,7 @@ export class FightingGameEngine {
           if (
             diffSpec.id !== 'easy' &&
             playerHeavySpin &&
-            dist <= 2.15 &&
+            dist <= 1.28 &&
             ai.energy >= 20 &&
             Math.random() < diffSpec.comboInterruptProb * 0.45
           ) {
@@ -2928,7 +3047,7 @@ export class FightingGameEngine {
     if (this.aiRecoveringStamina) {
       this.aiComboQueue = [];
       this.aiCounterReadyTimer = 0;
-      if (playerStrikeActive && dist <= 2.65) {
+      if (playerStrikeActive && dist <= 1.85) {
         ai.blocking = true;
         ai.state = 'block';
         this.aiBlockTimer = Math.max(this.aiBlockTimer, 0.22);
@@ -2937,7 +3056,7 @@ export class FightingGameEngine {
         this.updateLocomotionMetrics(ai, dt, 0);
         return;
       }
-      if (dist < 2.25) {
+      if (dist < 1.85) {
         // Gentle retreat to safe resting range without burning stamina
         const dx = ai.x - player.x;
         const dz = ai.z - player.z;
@@ -2968,16 +3087,16 @@ export class FightingGameEngine {
       }
       const lowStaminaReset = ai.energy < 50;
       if (lowStaminaReset) {
-        this.aiDesiredRange = 2.45 + Math.random() * 0.35;
+        this.aiDesiredRange = 2.05 + Math.random() * 0.3;
       } else if (this.aiStyleMode === 'grappler') {
-        this.aiDesiredRange = 1.42 + Math.random() * 0.32;
+        this.aiDesiredRange = 0.95 + Math.random() * 0.2;
       } else if (this.aiStyleMode === 'counter') {
-        this.aiDesiredRange = 1.88 + Math.random() * 0.42;
+        this.aiDesiredRange = 1.22 + Math.random() * 0.24;
       } else {
         this.aiDesiredRange =
-          Math.random() < diffSpec.pressureBias ? 1.5 + Math.random() * 0.35 : 2.08 + Math.random() * 0.42;
+          Math.random() < diffSpec.pressureBias ? 1.0 + Math.random() * 0.2 : 1.28 + Math.random() * 0.2;
       }
-      this.aiRangeWeave = (Math.random() - 0.5) * 0.36;
+      this.aiRangeWeave = (Math.random() - 0.5) * 0.16;
     }
 
     // Helpers for varied, non-repetitive directional move selection
@@ -3002,7 +3121,7 @@ export class FightingGameEngine {
         const simple: AttackDirection[] = ['forward', 'down', 'left', 'right'];
         return simple[Math.floor(Math.random() * simple.length)];
       }
-      if (range > 2.15) {
+      if (range > 1.28) {
         const longKicks: AttackDirection[] = ['forward', 'forward_side', 'up_forward', 'up', 'backward'];
         return longKicks[Math.floor(Math.random() * longKicks.length)];
       }
@@ -3010,8 +3129,14 @@ export class FightingGameEngine {
       return closeKicks[Math.floor(Math.random() * closeKicks.length)];
     };
 
+    const aiHasWeapon = ai.weapon !== 'none' && modeSpec.allowWeapons;
+    const maxAiAttackRange = aiHasWeapon
+      ? Math.max(1.56, STRIKE_TIMINGS.weapon_swing.reach + WEAPONS[ai.weapon].reach)
+      : 1.56;
+    const punchReachLimit = 1.28;
+
     // 7. Immediate Counter Attack Window (after successful guard block or dodge slip!)
-    if (this.aiCounterReadyTimer > 0 && !ai.blocking && dist <= 2.55 && ai.energy >= 12) {
+    if (this.aiCounterReadyTimer > 0 && !ai.blocking && dist <= maxAiAttackRange && ai.energy >= 12) {
       const counterNow =
         !playerStrikeActive ||
         (player.stateDuration > 0 && player.stateTime / player.stateDuration > 0.56);
@@ -3020,10 +3145,10 @@ export class FightingGameEngine {
         if (Math.random() < diffSpec.counterProb) {
           const style = FIGHTING_STYLES[ai.style];
           const r = Math.random();
-          if (style.category === 'Grappling' && dist <= 2.1 && r < 0.36) {
+          if (style.category === 'Grappling' && dist <= 1.75 && r < 0.36) {
             this.handleFighterAction(ai, player, 'takedown');
             rememberAiMove('counter_td');
-          } else if (r < 0.58) {
+          } else if (dist <= punchReachLimit && r < 0.58) {
             const pDir = pickPunchDir(true);
             this.handleFighterAction(ai, player, 'punch', pDir);
             rememberAiMove(`cp_${pDir}`);
@@ -3033,13 +3158,16 @@ export class FightingGameEngine {
                 this.aiComboQueue.push({ action: 'punch', dir: pickPunchDir() });
               }
             }
-          } else {
+          } else if (dist <= 1.56) {
             const kDir = pickKickDir(dist);
             this.handleFighterAction(ai, player, 'kick', kDir);
             rememberAiMove(`ck_${kDir}`);
             if (diffSpec.id !== 'easy' && Math.random() < diffSpec.comboFollowupProb) {
               this.aiComboQueue.push({ action: 'punch', dir: pickPunchDir() });
             }
+          } else if (aiHasWeapon) {
+            this.handleFighterAction(ai, player, 'weapon_attack');
+            rememberAiMove('counter_wpn');
           }
           this.aiDecisionTimer = diffSpec.id === 'hard' ? 0.14 : 0.2;
           return;
@@ -3055,9 +3183,20 @@ export class FightingGameEngine {
       // 75%..100% = full normal fighting
       const isLimitedStamina = ai.energy < 75;
       const hasStamina = ai.energy >= 20;
-      if (this.aiComboQueue.length > 0 && dist <= 2.55 && hasStamina) {
+      if (this.aiComboQueue.length > 0 && dist <= maxAiAttackRange && hasStamina) {
         const nextMove = this.aiComboQueue.shift()!;
         if (isLimitedStamina && (nextMove.action === 'takedown' || nextMove.dir === 'back_spin' || nextMove.dir === 'up')) {
+          this.aiComboQueue = [];
+        } else if (nextMove.action === 'punch' && dist > punchReachLimit) {
+          // Don't throw empty-air punches outside arm's reach — switch to a kick if in kick range
+          if (dist <= 1.56) {
+            const kDir = pickKickDir(dist);
+            this.aiLastAction = 'kick';
+            this.handleFighterAction(ai, player, 'kick', kDir);
+            rememberAiMove(`kick_${kDir}`);
+            this.aiDecisionTimer = isLimitedStamina ? 0.28 : diffSpec.id === 'hard' ? 0.12 : 0.18;
+            return;
+          }
           this.aiComboQueue = [];
         } else {
           this.aiLastAction = nextMove.action;
@@ -3089,31 +3228,31 @@ export class FightingGameEngine {
         diffSpec.attackProb * (isLimitedStamina ? 0.68 : 1.0) + (playerWhiffed ? 0.2 : 0)
       );
 
-      if (dist <= 2.55 && hasStamina && Math.random() < effAttackProb) {
+      if (dist <= maxAiAttackRange && hasStamina && Math.random() < effAttackProb) {
         const style = FIGHTING_STYLES[ai.style];
         const r = Math.random();
         let chosen: ControlAction = 'punch';
 
-        if (ai.weapon !== 'none' && modeSpec.allowWeapons && r < 0.22) {
+        if (aiHasWeapon && (dist > 1.56 || r < 0.22)) {
           chosen = 'weapon_attack';
         } else if (
           (style.category === 'Grappling' || this.aiStyleMode === 'grappler') &&
-          dist <= 2.25 &&
+          dist <= 1.75 &&
           r < diffSpec.takedownProb + diffSpec.grappleProb
         ) {
-          chosen = r < diffSpec.takedownProb ? 'takedown' : 'grapple';
-        } else if (this.aiPlayerLowCount >= 3 && r < 0.3 && dist <= 2.35) {
+          chosen = r < diffSpec.takedownProb || dist > 1.38 ? 'takedown' : 'grapple';
+        } else if (this.aiPlayerLowCount >= 3 && r < 0.3 && dist <= 1.56) {
           // Punish repetitive low kicks with jump kick or fast straight punch!
-          chosen = Math.random() < 0.5 ? 'kick' : 'punch';
-        } else if (dist > 2.05) {
-          chosen = r < 0.66 ? 'kick' : r < 0.88 ? 'punch' : 'takedown';
+          chosen = dist > punchReachLimit || Math.random() < 0.55 ? 'kick' : 'punch';
+        } else if (dist > punchReachLimit) {
+          chosen = r < 0.8 ? 'kick' : ai.energy >= 22 ? 'takedown' : 'kick';
         } else if (r < 0.48) {
           chosen = 'punch';
         } else if (r < 0.78) {
           chosen = 'kick';
         } else if (r < 0.91 && ai.energy >= 22) {
           chosen = 'takedown';
-        } else if (dist < 1.85) {
+        } else if (dist < 1.35) {
           chosen = 'grapple';
         } else {
           chosen = 'punch';
@@ -3121,7 +3260,11 @@ export class FightingGameEngine {
 
         // Strict variety rule: avoid spamming the exact same action back-to-back
         if (chosen === this.aiLastAction && Math.random() < 0.78) {
-          chosen = chosen === 'punch' ? 'kick' : chosen === 'kick' ? 'punch' : 'punch';
+          chosen = chosen === 'punch' ? 'kick' : chosen === 'kick' ? (dist <= punchReachLimit ? 'punch' : 'kick') : 'punch';
+        }
+        // Final reach safety: never throw punches from outside arm's reach
+        if (chosen === 'punch' && dist > punchReachLimit) {
+          chosen = dist <= 1.56 ? 'kick' : aiHasWeapon ? 'weapon_attack' : 'takedown';
         }
         this.aiLastAction = chosen;
 
@@ -3139,8 +3282,13 @@ export class FightingGameEngine {
             : undefined;
         // Skip expensive takedowns while in limited stamina recovery band (50%..74%)
         if (isLimitedStamina && chosen === 'takedown') {
-          this.handleFighterAction(ai, player, 'punch', 'forward');
-          rememberAiMove('punch_forward');
+          if (dist <= punchReachLimit) {
+            this.handleFighterAction(ai, player, 'punch', 'forward');
+            rememberAiMove('punch_forward');
+          } else {
+            this.handleFighterAction(ai, player, 'kick', 'down');
+            rememberAiMove('kick_down');
+          }
           return;
         }
         const moveKey = `${chosen}_${dir ?? ''}`;
@@ -3179,10 +3327,10 @@ export class FightingGameEngine {
         return;
       }
 
-      // Opportunistic level-change shooting takedown from mid range
+      // Opportunistic level-change shooting takedown from realistic shoot range
       if (
-        dist > 2.5 &&
-        dist < 3.55 &&
+        dist > 1.65 &&
+        dist < 2.65 &&
         Math.random() < diffSpec.takedownProb * (this.aiStyleMode === 'grappler' ? 0.85 : 0.42) &&
         ai.energy > 28
       ) {
@@ -3208,10 +3356,10 @@ export class FightingGameEngine {
     let radial = 0;
     let tangent = diffSpec.id === 'hard' ? 0.78 : diffSpec.id === 'medium' ? 0.68 : 0.52;
 
-    if (dist > targetRange + 0.3) {
+    if (dist > targetRange + 0.14) {
       radial = 1.0;
       tangent = 0.32;
-    } else if (dist < Math.max(1.06, targetRange - 0.46)) {
+    } else if (dist < Math.max(0.92, targetRange - 0.28)) {
       radial = ai.energy < 20 ? -0.88 : -0.62;
       tangent = 0.66;
     } else {

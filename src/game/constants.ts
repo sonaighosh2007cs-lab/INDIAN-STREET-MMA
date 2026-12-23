@@ -1086,147 +1086,147 @@ export const DIFFICULTY_LIST: DifficultySpec[] = [
 ];
 
 export const STRIKE_TIMINGS: Record<StrikeVariant, StrikeTimingSpec> = {
-  // === 8 DIRECTIONAL PUNCHES (rebalanced: normal hits lighter, clean heavy hits & combos rewarded) ===
+  // === 8 DIRECTIONAL PUNCHES (realistic arm reach from 0.57m arm + torso lean + defender radius) ===
   jab: {
-    duration: 0.30, startupEnd: 0.22, activeEnd: 0.52, reach: 2.00, damage: 2.1,
-    energyCost: 4.5, isHeavy: false, hitstun: 0.18, knockback: 1.2, lungeSpeed: 2.2,
+    duration: 0.30, startupEnd: 0.22, activeEnd: 0.54, reach: 1.18, damage: 2.1,
+    energyCost: 4.5, isHeavy: false, hitstun: 0.18, knockback: 1.1, lungeSpeed: 1.1,
   },
   cross: {
-    duration: 0.37, startupEnd: 0.27, activeEnd: 0.56, reach: 2.10, damage: 2.9,
-    energyCost: 6.0, isHeavy: false, hitstun: 0.22, knockback: 1.8, lungeSpeed: 3.0,
+    duration: 0.37, startupEnd: 0.27, activeEnd: 0.58, reach: 1.24, damage: 2.9,
+    energyCost: 6.0, isHeavy: false, hitstun: 0.22, knockback: 1.6, lungeSpeed: 1.4,
   },
   left_hook: {
-    duration: 0.42, startupEnd: 0.30, activeEnd: 0.58, reach: 1.90, damage: 3.5,
-    energyCost: 7.0, isHeavy: false, hitstun: 0.25, knockback: 2.1, lungeSpeed: 2.3,
+    duration: 0.42, startupEnd: 0.30, activeEnd: 0.60, reach: 1.10, damage: 3.5,
+    energyCost: 7.0, isHeavy: false, hitstun: 0.25, knockback: 1.9, lungeSpeed: 1.0,
   },
   right_hook: {
-    duration: 0.44, startupEnd: 0.30, activeEnd: 0.58, reach: 1.92, damage: 3.7,
-    energyCost: 7.5, isHeavy: false, hitstun: 0.26, knockback: 2.3, lungeSpeed: 2.4,
+    duration: 0.44, startupEnd: 0.30, activeEnd: 0.60, reach: 1.12, damage: 3.7,
+    energyCost: 7.5, isHeavy: false, hitstun: 0.26, knockback: 2.1, lungeSpeed: 1.1,
   },
   uppercut: {
-    duration: 0.46, startupEnd: 0.32, activeEnd: 0.58, reach: 1.82, damage: 5.4,
-    energyCost: 8.5, isHeavy: true, hitstun: 0.32, knockback: 2.6, lungeSpeed: 2.5,
+    duration: 0.46, startupEnd: 0.32, activeEnd: 0.60, reach: 1.04, damage: 5.4,
+    energyCost: 8.5, isHeavy: true, hitstun: 0.32, knockback: 2.3, lungeSpeed: 1.0,
   },
   body_shot: {
-    duration: 0.38, startupEnd: 0.27, activeEnd: 0.56, reach: 1.92, damage: 4.1,
-    energyCost: 6.5, isHeavy: false, hitstun: 0.26, knockback: 1.9, lungeSpeed: 2.4,
+    duration: 0.38, startupEnd: 0.27, activeEnd: 0.58, reach: 1.10, damage: 4.1,
+    energyCost: 6.5, isHeavy: false, hitstun: 0.26, knockback: 1.7, lungeSpeed: 1.1,
   },
   back_fist: {
-    duration: 0.38, startupEnd: 0.26, activeEnd: 0.54, reach: 1.98, damage: 2.8,
-    energyCost: 6.0, isHeavy: false, hitstun: 0.22, knockback: 1.7, lungeSpeed: 1.6,
+    duration: 0.38, startupEnd: 0.26, activeEnd: 0.56, reach: 1.16, damage: 2.8,
+    energyCost: 6.0, isHeavy: false, hitstun: 0.22, knockback: 1.5, lungeSpeed: 0.9,
   },
   spinning_back_fist: {
-    duration: 0.62, startupEnd: 0.38, activeEnd: 0.64, reach: 2.16, damage: 7.6,
-    energyCost: 12.0, isHeavy: true, hitstun: 0.38, knockback: 3.8, lungeSpeed: 3.2,
+    duration: 0.62, startupEnd: 0.38, activeEnd: 0.66, reach: 1.24, damage: 7.6,
+    energyCost: 12.0, isHeavy: true, hitstun: 0.38, knockback: 3.2, lungeSpeed: 1.5,
   },
   power_straight: {
-    duration: 0.56, startupEnd: 0.36, activeEnd: 0.62, reach: 2.22, damage: 7.2,
-    energyCost: 11.5, isHeavy: true, hitstun: 0.36, knockback: 3.9, lungeSpeed: 3.4,
+    duration: 0.56, startupEnd: 0.36, activeEnd: 0.64, reach: 1.28, damage: 7.2,
+    energyCost: 11.5, isHeavy: true, hitstun: 0.36, knockback: 3.4, lungeSpeed: 1.6,
   },
   // === CLINCH & SUPPLEMENTAL STRIKES ===
   palm_strike: {
-    duration: 0.36, startupEnd: 0.26, activeEnd: 0.56, reach: 1.92, damage: 2.6,
-    energyCost: 5.5, isHeavy: false, hitstun: 0.22, knockback: 2.0, lungeSpeed: 2.1,
+    duration: 0.36, startupEnd: 0.26, activeEnd: 0.58, reach: 1.12, damage: 2.6,
+    energyCost: 5.5, isHeavy: false, hitstun: 0.22, knockback: 1.8, lungeSpeed: 1.0,
   },
   karate_chop: {
-    duration: 0.42, startupEnd: 0.30, activeEnd: 0.58, reach: 1.94, damage: 3.2,
-    energyCost: 6.5, isHeavy: false, hitstun: 0.24, knockback: 1.9, lungeSpeed: 2.1,
+    duration: 0.42, startupEnd: 0.30, activeEnd: 0.60, reach: 1.14, damage: 3.2,
+    energyCost: 6.5, isHeavy: false, hitstun: 0.24, knockback: 1.7, lungeSpeed: 1.0,
   },
   elbow: {
-    duration: 0.38, startupEnd: 0.28, activeEnd: 0.56, reach: 1.66, damage: 4.4,
-    energyCost: 8.0, isHeavy: true, hitstun: 0.28, knockback: 2.4, lungeSpeed: 2.6,
+    duration: 0.38, startupEnd: 0.28, activeEnd: 0.58, reach: 0.96, damage: 4.4,
+    energyCost: 8.0, isHeavy: true, hitstun: 0.28, knockback: 2.1, lungeSpeed: 1.1,
   },
   knee: {
-    duration: 0.44, startupEnd: 0.30, activeEnd: 0.58, reach: 1.74, damage: 4.4,
-    energyCost: 8.5, isHeavy: true, hitstun: 0.28, knockback: 2.6, lungeSpeed: 2.7,
+    duration: 0.44, startupEnd: 0.30, activeEnd: 0.60, reach: 1.04, damage: 4.4,
+    energyCost: 8.5, isHeavy: true, hitstun: 0.28, knockback: 2.2, lungeSpeed: 1.2,
   },
   clinch_knee: {
-    duration: 0.42, startupEnd: 0.28, activeEnd: 0.56, reach: 1.62, damage: 4.1,
-    energyCost: 8.0, isHeavy: true, hitstun: 0.26, knockback: 1.2, lungeSpeed: 0,
+    duration: 0.42, startupEnd: 0.28, activeEnd: 0.58, reach: 1.02, damage: 4.1,
+    energyCost: 8.0, isHeavy: true, hitstun: 0.26, knockback: 1.1, lungeSpeed: 0,
   },
-  // === 12 DIRECTIONAL KICKS ===
+  // === 12 DIRECTIONAL KICKS (realistic leg reach from 0.99m leg + hip pivot + defender radius) ===
   front_kick: {
-    duration: 0.45, startupEnd: 0.29, activeEnd: 0.57, reach: 2.28, damage: 3.1,
-    energyCost: 7.5, isHeavy: false, hitstun: 0.24, knockback: 2.8, lungeSpeed: 2.0,
+    duration: 0.45, startupEnd: 0.29, activeEnd: 0.59, reach: 1.44, damage: 3.1,
+    energyCost: 7.5, isHeavy: false, hitstun: 0.24, knockback: 2.5, lungeSpeed: 1.0,
   },
   teep_kick: {
-    duration: 0.44, startupEnd: 0.28, activeEnd: 0.56, reach: 2.34, damage: 2.6,
-    energyCost: 7.0, isHeavy: false, hitstun: 0.23, knockback: 3.8, lungeSpeed: 1.8,
+    duration: 0.44, startupEnd: 0.28, activeEnd: 0.58, reach: 1.48, damage: 2.6,
+    energyCost: 7.0, isHeavy: false, hitstun: 0.23, knockback: 3.2, lungeSpeed: 0.9,
   },
   low_kick: {
-    duration: 0.43, startupEnd: 0.28, activeEnd: 0.55, reach: 2.18, damage: 2.9,
-    energyCost: 7.0, isHeavy: false, hitstun: 0.22, knockback: 1.9, lungeSpeed: 1.8,
+    duration: 0.43, startupEnd: 0.28, activeEnd: 0.57, reach: 1.36, damage: 2.9,
+    energyCost: 7.0, isHeavy: false, hitstun: 0.22, knockback: 1.7, lungeSpeed: 0.9,
   },
   sanda_sweep: {
-    duration: 0.50, startupEnd: 0.32, activeEnd: 0.60, reach: 2.18, damage: 4.2,
-    energyCost: 9.0, isHeavy: true, hitstun: 0.34, knockback: 2.6, lungeSpeed: 2.3,
+    duration: 0.50, startupEnd: 0.32, activeEnd: 0.62, reach: 1.36, damage: 4.2,
+    energyCost: 9.0, isHeavy: true, hitstun: 0.34, knockback: 2.3, lungeSpeed: 1.1,
   },
   side_kick: {
-    duration: 0.50, startupEnd: 0.30, activeEnd: 0.58, reach: 2.36, damage: 5.4,
-    energyCost: 9.0, isHeavy: true, hitstun: 0.30, knockback: 3.9, lungeSpeed: 2.4,
+    duration: 0.50, startupEnd: 0.30, activeEnd: 0.60, reach: 1.50, damage: 5.4,
+    energyCost: 9.0, isHeavy: true, hitstun: 0.30, knockback: 3.4, lungeSpeed: 1.1,
   },
   back_kick: {
-    duration: 0.54, startupEnd: 0.33, activeEnd: 0.60, reach: 2.34, damage: 5.6,
-    energyCost: 9.5, isHeavy: true, hitstun: 0.32, knockback: 4.2, lungeSpeed: 2.2,
+    duration: 0.54, startupEnd: 0.33, activeEnd: 0.62, reach: 1.48, damage: 5.6,
+    energyCost: 9.5, isHeavy: true, hitstun: 0.32, knockback: 3.6, lungeSpeed: 1.0,
   },
   roundhouse_kick: {
-    duration: 0.51, startupEnd: 0.31, activeEnd: 0.59, reach: 2.28, damage: 5.2,
-    energyCost: 9.5, isHeavy: true, hitstun: 0.30, knockback: 3.3, lungeSpeed: 2.1,
+    duration: 0.51, startupEnd: 0.31, activeEnd: 0.61, reach: 1.44, damage: 5.2,
+    energyCost: 9.5, isHeavy: true, hitstun: 0.30, knockback: 2.9, lungeSpeed: 1.0,
   },
   high_kick: {
-    duration: 0.56, startupEnd: 0.34, activeEnd: 0.60, reach: 2.26, damage: 5.8,
-    energyCost: 10.5, isHeavy: true, hitstun: 0.34, knockback: 3.8, lungeSpeed: 1.9,
+    duration: 0.56, startupEnd: 0.34, activeEnd: 0.62, reach: 1.42, damage: 5.8,
+    energyCost: 10.5, isHeavy: true, hitstun: 0.34, knockback: 3.2, lungeSpeed: 0.9,
   },
   spinning_back_kick: {
-    duration: 0.62, startupEnd: 0.36, activeEnd: 0.62, reach: 2.38, damage: 7.4,
-    energyCost: 12.0, isHeavy: true, hitstun: 0.38, knockback: 4.5, lungeSpeed: 2.5,
+    duration: 0.62, startupEnd: 0.36, activeEnd: 0.64, reach: 1.52, damage: 7.4,
+    energyCost: 12.0, isHeavy: true, hitstun: 0.38, knockback: 3.8, lungeSpeed: 1.3,
   },
   turning_kick_180: {
-    duration: 0.56, startupEnd: 0.34, activeEnd: 0.60, reach: 2.34, damage: 6.4,
-    energyCost: 10.5, isHeavy: true, hitstun: 0.34, knockback: 3.8, lungeSpeed: 2.6,
+    duration: 0.56, startupEnd: 0.34, activeEnd: 0.62, reach: 1.48, damage: 6.4,
+    energyCost: 10.5, isHeavy: true, hitstun: 0.34, knockback: 3.3, lungeSpeed: 1.3,
   },
   spinning_kick_360: {
-    duration: 0.72, startupEnd: 0.42, activeEnd: 0.68, reach: 2.38, damage: 8.6,
-    energyCost: 14.0, isHeavy: true, hitstun: 0.42, knockback: 4.8, lungeSpeed: 2.8,
+    duration: 0.72, startupEnd: 0.42, activeEnd: 0.70, reach: 1.52, damage: 8.6,
+    energyCost: 14.0, isHeavy: true, hitstun: 0.42, knockback: 4.1, lungeSpeed: 1.4,
   },
   spinning_kick: {
-    duration: 0.64, startupEnd: 0.38, activeEnd: 0.64, reach: 2.34, damage: 8.0,
-    energyCost: 12.5, isHeavy: true, hitstun: 0.40, knockback: 4.3, lungeSpeed: 2.6,
+    duration: 0.64, startupEnd: 0.38, activeEnd: 0.66, reach: 1.48, damage: 8.0,
+    energyCost: 12.5, isHeavy: true, hitstun: 0.40, knockback: 3.7, lungeSpeed: 1.3,
   },
   jump_kick: {
-    duration: 0.58, startupEnd: 0.31, activeEnd: 0.63, reach: 2.38, damage: 7.2,
-    energyCost: 12.0, isHeavy: true, hitstun: 0.36, knockback: 4.2, lungeSpeed: 4.0,
+    duration: 0.58, startupEnd: 0.31, activeEnd: 0.64, reach: 1.54, damage: 7.2,
+    energyCost: 12.0, isHeavy: true, hitstun: 0.36, knockback: 3.6, lungeSpeed: 2.6,
   },
   flying_kick: {
-    duration: 0.68, startupEnd: 0.30, activeEnd: 0.66, reach: 2.52, damage: 8.4,
-    energyCost: 14.0, isHeavy: true, hitstun: 0.40, knockback: 4.8, lungeSpeed: 5.4,
+    duration: 0.68, startupEnd: 0.30, activeEnd: 0.66, reach: 1.62, damage: 8.4,
+    energyCost: 14.0, isHeavy: true, hitstun: 0.40, knockback: 4.0, lungeSpeed: 3.4,
   },
   aerial_turning_kick: {
-    duration: 0.74, startupEnd: 0.38, activeEnd: 0.70, reach: 2.42, damage: 8.8,
-    energyCost: 15.0, isHeavy: true, hitstun: 0.44, knockback: 4.6, lungeSpeed: 4.2,
+    duration: 0.74, startupEnd: 0.38, activeEnd: 0.70, reach: 1.56, damage: 8.8,
+    energyCost: 15.0, isHeavy: true, hitstun: 0.44, knockback: 3.9, lungeSpeed: 2.8,
   },
   axe_kick: {
-    duration: 0.60, startupEnd: 0.40, activeEnd: 0.68, reach: 2.18, damage: 6.8,
-    energyCost: 11.0, isHeavy: true, hitstun: 0.34, knockback: 3.0, lungeSpeed: 1.8,
+    duration: 0.60, startupEnd: 0.40, activeEnd: 0.68, reach: 1.36, damage: 6.8,
+    energyCost: 11.0, isHeavy: true, hitstun: 0.34, knockback: 2.7, lungeSpeed: 0.9,
   },
   weapon_swing: {
-    duration: 0.46, startupEnd: 0.30, activeEnd: 0.60, reach: 2.15, damage: 5.2,
-    energyCost: 9.5, isHeavy: true, hitstun: 0.30, knockback: 3.0, lungeSpeed: 2.3,
+    duration: 0.46, startupEnd: 0.30, activeEnd: 0.62, reach: 1.16, damage: 5.2,
+    energyCost: 9.5, isHeavy: true, hitstun: 0.30, knockback: 2.6, lungeSpeed: 1.2,
   },
   ground_pound: {
-    duration: 0.42, startupEnd: 0.30, activeEnd: 0.58, reach: 1.55, damage: 2.8,
+    duration: 0.42, startupEnd: 0.30, activeEnd: 0.58, reach: 1.12, damage: 2.8,
     energyCost: 6.5, isHeavy: false, hitstun: 0.18, knockback: 0, lungeSpeed: 0,
   },
   ground_pound_left: {
-    duration: 0.38, startupEnd: 0.28, activeEnd: 0.56, reach: 1.55, damage: 2.5,
+    duration: 0.38, startupEnd: 0.28, activeEnd: 0.56, reach: 1.12, damage: 2.5,
     energyCost: 6.0, isHeavy: false, hitstun: 0.18, knockback: 0, lungeSpeed: 0,
   },
   ground_pound_right: {
-    duration: 0.40, startupEnd: 0.29, activeEnd: 0.57, reach: 1.55, damage: 2.9,
+    duration: 0.40, startupEnd: 0.29, activeEnd: 0.57, reach: 1.12, damage: 2.9,
     energyCost: 6.5, isHeavy: false, hitstun: 0.20, knockback: 0, lungeSpeed: 0,
   },
   ground_hammerfist: {
-    duration: 0.48, startupEnd: 0.34, activeEnd: 0.62, reach: 1.60, damage: 4.8,
+    duration: 0.48, startupEnd: 0.34, activeEnd: 0.62, reach: 1.15, damage: 4.8,
     energyCost: 8.5, isHeavy: true, hitstun: 0.26, knockback: 0, lungeSpeed: 0,
   },
 };
