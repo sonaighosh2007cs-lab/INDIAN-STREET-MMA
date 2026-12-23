@@ -1312,6 +1312,8 @@ export class FightingGameEngine {
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('orientationchange', this.handleOrientationResize);
     window.visualViewport?.addEventListener('resize', this.handleResize);
+    document.addEventListener('fullscreenchange', this.handleOrientationResize);
+    document.addEventListener('webkitfullscreenchange', this.handleOrientationResize);
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleBlur);
@@ -4144,6 +4146,8 @@ export class FightingGameEngine {
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('orientationchange', this.handleOrientationResize);
     window.visualViewport?.removeEventListener('resize', this.handleResize);
+    document.removeEventListener('fullscreenchange', this.handleOrientationResize);
+    document.removeEventListener('webkitfullscreenchange', this.handleOrientationResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleBlur);

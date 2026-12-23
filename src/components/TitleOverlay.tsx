@@ -1,5 +1,6 @@
 import { ArrowRight, Settings, SlidersHorizontal, BookOpen, Users } from 'lucide-react';
 import { ArenaId } from '../game/types';
+import { FullscreenButton } from './FullscreenButton';
 
 interface TitleOverlayProps {
   activeArena: ArenaId;
@@ -9,6 +10,8 @@ interface TitleOverlayProps {
   onOpenSettings: () => void;
   onOpenControls: () => void;
   onPreviewArena: (arena: ArenaId) => void;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
 }
 
 export function TitleOverlay({
@@ -19,9 +22,19 @@ export function TitleOverlay({
   onOpenSettings,
   onOpenControls,
   onPreviewArena,
+  isFullscreen,
+  onToggleFullscreen,
 }: TitleOverlayProps) {
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-5 sm:p-8 lg:p-10">
+    <div
+      className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-5 sm:p-8 lg:p-10"
+      style={{
+        paddingLeft: 'max(16px, env(safe-area-inset-left))',
+        paddingRight: 'max(16px, env(safe-area-inset-right))',
+        paddingTop: 'max(16px, env(safe-area-inset-top))',
+        paddingBottom: 'max(16px, env(safe-area-inset-bottom))',
+      }}
+    >
       {/* Top gradient scrim for legibility without covering the 3D live world */}
       <div className="pointer-events-none fixed inset-x-0 top-0 h-44 bg-gradient-to-b from-black/75 via-black/35 to-transparent" />
       <div className="pointer-events-none fixed inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/85 via-black/45 to-transparent" />
@@ -70,6 +83,11 @@ export function TitleOverlay({
             <Settings className="h-3.5 w-3.5" />
             <span>Settings</span>
           </button>
+          <FullscreenButton
+            isFullscreen={isFullscreen}
+            onToggle={onToggleFullscreen}
+            className="h-8 w-8 rounded-md"
+          />
         </div>
       </div>
 

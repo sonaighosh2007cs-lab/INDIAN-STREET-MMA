@@ -1,6 +1,7 @@
 import { Camera, Pause, Volume2, VolumeX } from 'lucide-react';
 import { DIFFICULTY_SPECS, FIGHTING_STYLES, WEAPONS } from '../game/constants';
 import { HudSnapshot } from '../game/types';
+import { FullscreenButton } from './FullscreenButton';
 
 interface CombatHUDProps {
   hud: HudSnapshot;
@@ -9,6 +10,8 @@ interface CombatHUDProps {
   onSwitchCamera: () => void;
   onPause: () => void;
   onEscapeMash: () => void;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
 }
 
 export function CombatHUD({
@@ -18,6 +21,8 @@ export function CombatHUD({
   onSwitchCamera,
   onPause,
   onEscapeMash,
+  isFullscreen,
+  onToggleFullscreen,
 }: CombatHUDProps) {
   const p1Pct = Math.max(0, Math.min(100, (hud.playerHealth / hud.playerMaxHealth) * 100));
   const p2Pct = Math.max(0, Math.min(100, (hud.opponentHealth / hud.opponentMaxHealth) * 100));
@@ -206,6 +211,10 @@ export function CombatHUD({
           >
             <Pause className="h-3.5 w-3.5" />
           </button>
+          <FullscreenButton
+            isFullscreen={isFullscreen}
+            onToggle={onToggleFullscreen}
+          />
         </div>
       </div>
 

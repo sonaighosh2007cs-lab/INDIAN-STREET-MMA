@@ -16,6 +16,7 @@ import { TitleOverlay } from './components/TitleOverlay';
 import { FightingGameEngine } from './game/combatEngine';
 import { DEFAULT_KEY_BINDINGS, DEFAULT_MATCH_CONFIG } from './game/constants';
 import { loadProgression, saveProgression, unlockFighter } from './game/progression';
+import { useFullscreen } from './hooks/useFullscreen';
 import {
   ArenaId,
   ControlAction,
@@ -81,6 +82,7 @@ export default function App() {
   const [setupOpen, setSetupOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   useEffect(() => {
     const updateViewportFlags = () => {
@@ -290,6 +292,8 @@ export default function App() {
             setControlsOpen(true);
           }}
           onPreviewArena={handlePreviewArena}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={toggleFullscreen}
         />
       )}
 
@@ -302,6 +306,8 @@ export default function App() {
           onConfirmConfig={(cfg) => setMatchConfig(cfg)}
           onStartMatch={(cfg) => launchMatchWithGuideCheck(cfg)}
           onBack={() => setCharSelectOpen(false)}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={toggleFullscreen}
         />
       )}
 
@@ -318,6 +324,8 @@ export default function App() {
               hud.submission?.playerIsAttacker ? 'grapple' : 'escape'
             )
           }
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={toggleFullscreen}
         />
       )}
 

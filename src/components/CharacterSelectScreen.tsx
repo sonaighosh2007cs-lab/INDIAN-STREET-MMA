@@ -32,6 +32,7 @@ import {
 import { useSelectGamepad } from '../hooks/useGamepad';
 import { CharacterShowcase3D, CharacterShowcaseHandle } from './CharacterShowcase3D';
 import { FighterPortrait } from './FighterPortrait';
+import { FullscreenButton } from './FullscreenButton';
 
 interface CharacterSelectScreenProps {
   initialConfig: MatchConfig;
@@ -40,6 +41,8 @@ interface CharacterSelectScreenProps {
   onConfirmConfig: (cfg: MatchConfig) => void;
   onStartMatch: (cfg: MatchConfig) => void;
   onBack: () => void;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
 }
 
 type SortKey = 'roster' | 'name' | 'strength' | 'speed' | 'grappling' | 'rarity';
@@ -72,6 +75,8 @@ export function CharacterSelectScreen({
   onConfirmConfig,
   onStartMatch,
   onBack,
+  isFullscreen,
+  onToggleFullscreen,
 }: CharacterSelectScreenProps) {
   const showcaseRef = useRef<CharacterShowcaseHandle | null>(null);
 
@@ -224,7 +229,14 @@ export function CharacterSelectScreen({
   return (
     <div className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-[#090b10] text-zinc-100">
       {/* Top Category & Filter Strip */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0d1017] px-3 py-2.5 sm:px-5">
+      <header
+        className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0d1017] px-3 py-2.5 sm:px-5"
+        style={{
+          paddingLeft: 'max(12px, env(safe-area-inset-left))',
+          paddingRight: 'max(12px, env(safe-area-inset-right))',
+          paddingTop: 'max(8px, env(safe-area-inset-top))',
+        }}
+      >
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -296,6 +308,10 @@ export function CharacterSelectScreen({
             <option value="unlocked">Unlocked</option>
             <option value="locked">Locked</option>
           </select>
+          <FullscreenButton
+            isFullscreen={isFullscreen}
+            onToggle={onToggleFullscreen}
+          />
         </div>
       </header>
 

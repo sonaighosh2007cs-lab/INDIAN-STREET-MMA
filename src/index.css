@@ -27,6 +27,17 @@ body,
   -webkit-tap-highlight-color: transparent;
 }
 
+.app-pseudo-fullscreen,
+.app-pseudo-fullscreen body,
+.app-pseudo-fullscreen #root {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 .font-display {
   font-family: var(--font-display);
 }
