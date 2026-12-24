@@ -25,7 +25,7 @@ export function PauseModal({
   onReturnTitle,
 }: PauseModalProps) {
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/78 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/78 p-4">
       <div className="w-full max-w-md rounded-lg border border-white/15 bg-[#12141a] p-5 text-zinc-100 shadow-2xl">
         <h2 className="font-display text-3xl font-extrabold tracking-wide text-white">
           Match Paused
@@ -137,7 +137,7 @@ export function VictoryModal({ hud, onRematch, onNextStage, onReturnTitle }: Vic
     playerWon && (hud.mode === 'tournament' || hud.mode === 'survival');
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/72 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-4">
       <div className="w-full max-w-md rounded-lg border border-amber-500/40 bg-[#12141a] p-6 text-zinc-100 shadow-2xl">
         <p className="text-xs font-semibold tracking-wider text-amber-400">
           {hud.arena === 'octagon' ? 'Official Decision · MMA Octagon' : 'Street Champion · Final Bell'}

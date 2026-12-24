@@ -1,4 +1,4 @@
-import { ArenaId } from './types';
+import { ArenaId, FighterId } from './types';
 
 export type VoiceCategory =
   | 'crowd_positive'
@@ -17,6 +17,19 @@ export interface DialogueEntry {
   femaleAudioUrl?: string;
 }
 
+// Separate, consistent voice identity for every fighter
+const CHARACTER_VOICE_PROFILE: Record<
+  FighterId,
+  { rate: number; pitch: number; pan: number; gainScale: number }
+> = {
+  modi: { rate: 0.91, pitch: 0.80, pan: -0.18, gainScale: 1.08 },   // SODI: deep resonant calm
+  mamata: { rate: 1.04, pitch: 1.22, pan: 0.16, gainScale: 1.08 },  // PISI: fierce energetic female
+  yogi: { rate: 0.86, pitch: 0.72, pan: -0.06, gainScale: 1.12 },   // OGGY: heavy commanding low
+  rahul: { rate: 1.07, pitch: 1.08, pan: 0.22, gainScale: 1.06 },   // RAHUL: lighter brisk youthful
+  solar_sentinel: { rate: 0.94, pitch: 0.85, pan: -0.12, gainScale: 1.06 },
+  silk_striker: { rate: 1.05, pitch: 1.04, pan: 0.14, gainScale: 1.06 },
+};
+
 const PRIORITY_PRELOAD_URLS = [
   '/audio/bengali/referee/fight_start_en.wav',
   '/audio/bengali/referee/prastut_hao.wav',
@@ -34,8 +47,6 @@ const PRIORITY_PRELOAD_URLS = [
   '/audio/bengali/referee/bhalo_bachale.wav',
   '/audio/bengali/crowd/marun_marun_m1.wav',
   '/audio/bengali/crowd/marun_marun_f1.wav',
-  '/audio/bengali/crowd/marun_didi_m1.wav',
-  '/audio/bengali/crowd/marun_didi_f1.wav',
   '/audio/bengali/crowd/darun_hochhe_m1.wav',
   '/audio/bengali/crowd/darun_hochhe_f1.wav',
   '/audio/bengali/crowd/heavy_marche_m1.wav',
@@ -75,6 +86,8 @@ const MALE_PLAYER_PRELOAD_URLS = [
   '/audio/bengali/player/taunt_ludo_only_m.wav',
   '/audio/bengali/player/taunt_not_your_game_m.wav',
   '/audio/bengali/player/taunt_dare_me_m.wav',
+  '/audio/bengali/player/street_angry_1_m.wav',
+  '/audio/bengali/player/street_taunt_2_m.wav',
 ];
 
 const FEMALE_PLAYER_PRELOAD_URLS = [
@@ -99,6 +112,7 @@ const FEMALE_PLAYER_PRELOAD_URLS = [
   '/audio/bengali/player/taunt_ludo_only_f.wav',
   '/audio/bengali/player/taunt_not_your_game_f.wav',
   '/audio/bengali/player/taunt_dare_me_f.wav',
+  '/audio/bengali/player/street_angry_1_f.wav',
 ];
 
 export class SoundEngine {
@@ -122,6 +136,8 @@ export class SoundEngine {
   private failedUrls = new Set<string>();
   private activeVoiceSources = new Set<AudioBufferSourceNode>();
   private activeDialogueSource: AudioBufferSourceNode | null = null;
+  private isFallbackSpeaking = false;
+  private queuedTimerId = 0;
   private duckTimerId = 0;
   private isDucked = false;
   private panCycleIdx = 0;
@@ -140,9 +156,10 @@ export class SoundEngine {
 
   // Non-repeating voice tracking & overlap spacing
   private lastVoiceTimeByCat = new Map<VoiceCategory, number>();
+  private lastPlayedTimeByUrl = new Map<string, number>();
   private lastAnyDialogueTime = 0;
   private lastCrowdShoutTime = 0;
-  private lastLineIndexByKey = new Map<string, number>();
+  private lastLineHistoryByKey = new Map<string, number[]>();
 
   public unlock() {
     if (typeof window === 'undefined') return;
@@ -271,6 +288,10 @@ export class SoundEngine {
   }
 
   private stopAllVoices() {
+    if (this.queuedTimerId) {
+      window.clearTimeout(this.queuedTimerId);
+      this.queuedTimerId = 0;
+    }
     for (const src of this.activeVoiceSources) {
       try {
         src.stop();
@@ -280,6 +301,92 @@ export class SoundEngine {
     }
     this.activeVoiceSources.clear();
     this.activeDialogueSource = null;
+    this.isFallbackSpeaking = false;
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  public isDialogueBusy(): boolean {
+    return this.activeDialogueSource !== null || this.isFallbackSpeaking;
+  }
+
+  private speakWithBrowserFallback(
+    text: string,
+    category: VoiceCategory,
+    gender: 'male' | 'female',
+    isPriority: boolean,
+    speakerFighterId?: FighterId
+  ) {
+    if (this.muted || !this.voicesEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      return;
+    }
+    const synth = window.speechSynthesis;
+    if (!isPriority && this.isDialogueBusy()) return;
+    if (isPriority && this.isDialogueBusy()) {
+      // Wait cleanly instead of cutting off an active line
+      if (this.queuedTimerId) window.clearTimeout(this.queuedTimerId);
+      this.queuedTimerId = window.setTimeout(() => {
+        this.queuedTimerId = 0;
+        this.speakWithBrowserFallback(text, category, gender, false, speakerFighterId);
+      }, 320);
+      return;
+    }
+
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'bn-IN';
+    const voices = synth.getVoices();
+    const bnVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('bn'));
+    if (bnVoices.length > 0) {
+      const wantFemale = category === 'player_voice' && gender === 'female';
+      const match =
+        bnVoices.find((v) =>
+          wantFemale
+            ? /female|woman|tanisha|priya|aditi|kalpana/i.test(v.name)
+            : /male|man|bashkar|pradeep|rishi|hemant/i.test(v.name)
+        ) ?? bnVoices[0];
+      utter.voice = match;
+    }
+
+    const busVol =
+      category === 'player_voice'
+        ? this.playerVoiceVolume
+        : category === 'referee_warning' || category === 'announcer_bn'
+        ? this.refereeVolume
+        : this.crowdVolume;
+    utter.volume = Math.max(0.05, Math.min(1, this.volume * busVol));
+    if (category === 'referee_warning' || category === 'announcer_bn' || category === 'fight_start_en') {
+      utter.pitch = 1.04;
+      utter.rate = 1.0;
+    } else if (speakerFighterId && CHARACTER_VOICE_PROFILE[speakerFighterId]) {
+      const vp = CHARACTER_VOICE_PROFILE[speakerFighterId];
+      utter.pitch = vp.pitch;
+      utter.rate = vp.rate;
+    } else if (gender === 'female') {
+      utter.pitch = 1.2;
+      utter.rate = 1.04;
+    } else {
+      utter.pitch = 0.9;
+      utter.rate = 0.98;
+    }
+
+    this.isFallbackSpeaking = true;
+    this.duckBackground(Math.max(1.2, text.length * 0.085));
+    utter.onend = () => {
+      this.isFallbackSpeaking = false;
+    };
+    utter.onerror = () => {
+      this.isFallbackSpeaking = false;
+    };
+    try {
+      synth.speak(utter);
+    } catch {
+      this.isFallbackSpeaking = false;
+    }
   }
 
   public setVolume(vol: number) {
@@ -360,12 +467,16 @@ export class SoundEngine {
 
   public pickNonRepeating<T>(key: string, list: T[]): T {
     if (list.length <= 1) return list[0];
-    const lastIdx = this.lastLineIndexByKey.get(key) ?? -1;
-    let idx = Math.floor(Math.random() * list.length);
-    if (idx === lastIdx) {
-      idx = (idx + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+    const maxHistory = Math.min(list.length - 1, 3);
+    const history = this.lastLineHistoryByKey.get(key) ?? [];
+    const available: number[] = [];
+    for (let i = 0; i < list.length; i++) {
+      if (!history.includes(i)) available.push(i);
     }
-    this.lastLineIndexByKey.set(key, idx);
+    const pool = available.length > 0 ? available : list.map((_, i) => i).filter((i) => i !== history[history.length - 1]);
+    const idx = pool[Math.floor(Math.random() * pool.length)] ?? 0;
+    const nextHistory = [...history, idx].slice(-maxHistory);
+    this.lastLineHistoryByKey.set(key, nextHistory);
     return list[idx];
   }
 
@@ -786,12 +897,13 @@ export class SoundEngine {
     src.start(startTime);
   }
 
-  // Categorized real audio voice engine: ONLY 'fight_start_en' is English ("FIGHT!"), all others are real Bengali WAV clips!
+  // Categorized real audio voice engine: ONLY 'fight_start_en' is English ("FIGHT!"), all others are strict Bengali!
   public speakCategory(
     category: VoiceCategory,
     entry: string | DialogueEntry,
     force = false,
-    gender: 'male' | 'female' = 'male'
+    gender: 'male' | 'female' = 'male',
+    speakerFighterId?: FighterId
   ) {
     if (this.muted || !this.voicesEnabled || typeof window === 'undefined') return;
     this.unlock();
@@ -803,22 +915,30 @@ export class SoundEngine {
 
     const minCatCooldown =
       category === 'referee_warning'
-        ? 1400
-        : category === 'player_voice'
         ? 1800
+        : category === 'player_voice'
+        ? 5500
         : category === 'announcer_bn' || category === 'fight_start_en'
         ? 700
-        : 1850;
+        : 2200;
     const now = performance.now();
     const lastCat = this.lastVoiceTimeByCat.get(category) ?? 0;
 
     if (!force) {
       if (now - lastCat < minCatCooldown) return;
       if (isCrowd) {
-        if (now - this.lastCrowdShoutTime < 1400) return;
-      } else if (now - this.lastAnyDialogueTime < 900) {
+        if (now - this.lastCrowdShoutTime < 1800) return;
+      } else if (this.isDialogueBusy() || now - this.lastAnyDialogueTime < 1400) {
         return;
       }
+    } else if (!isCrowd && this.isDialogueBusy() && category !== 'fight_start_en') {
+      // Queue priority dialogue briefly so the currently playing voice line completes without cutoff
+      if (this.queuedTimerId) window.clearTimeout(this.queuedTimerId);
+      this.queuedTimerId = window.setTimeout(() => {
+        this.queuedTimerId = 0;
+        this.speakCategory(category, entry, true, gender, speakerFighterId);
+      }, 360);
+      return;
     }
 
     const url = this.resolveClipUrl(category, entry, gender);
@@ -826,12 +946,20 @@ export class SoundEngine {
       return;
     }
 
+    // Per-clip cooldown prevents repeating the exact same line too soon during combat
+    if (!force) {
+      const clipCooldownMs = category === 'player_voice' ? 18000 : isCrowd ? 9000 : 6000;
+      const lastUrlAt = this.lastPlayedTimeByUrl.get(url) ?? 0;
+      if (now - lastUrlAt < clipCooldownMs) return;
+    }
+
     this.lastVoiceTimeByCat.set(category, now);
     this.lastPlayedUrlByCat.set(category, url);
+    this.lastPlayedTimeByUrl.set(url, now);
     if (isCrowd) this.lastCrowdShoutTime = now;
     else this.lastAnyDialogueTime = now;
 
-    // Positional stereo spread across the stadium for crowd voices
+    // Positional stereo spread across the stadium for crowd voices & fixed unique identity per fighter
     const panStops = [-0.76, 0.72, -0.34, 0.36, 0.0];
     let pan = 0;
     let gainScale = 1.0;
@@ -839,15 +967,23 @@ export class SoundEngine {
     if (isCrowd) {
       pan = panStops[this.panCycleIdx % panStops.length];
       this.panCycleIdx += 1;
-      gainScale = 0.82 + Math.random() * 0.28; // natural distance variation
-      rate = 0.96 + Math.random() * 0.09; // subtle crowd vocal variety
+      gainScale = 0.84 + Math.random() * 0.24;
+      rate = 0.96 + Math.random() * 0.08;
     } else if (category === 'player_voice') {
-      pan = gender === 'female' ? -0.15 : 0.15;
-      gainScale = 1.08;
-      rate = 0.98 + Math.random() * 0.05;
+      const profile = speakerFighterId ? CHARACTER_VOICE_PROFILE[speakerFighterId] : undefined;
+      if (profile) {
+        pan = profile.pan;
+        gainScale = profile.gainScale;
+        rate = profile.rate;
+      } else {
+        pan = gender === 'female' ? 0.16 : -0.15;
+        gainScale = 1.08;
+        rate = gender === 'female' ? 1.04 : 0.96;
+      }
     } else {
       pan = 0;
       gainScale = 1.15;
+      rate = 1.0;
     }
 
     const cached = this.bufferCache.get(url);
@@ -857,9 +993,14 @@ export class SoundEngine {
     }
 
     // Load asynchronously on first touch if not yet cached
+    const fallbackText = typeof entry === 'string' ? entry : entry.text;
     void this.loadAudioBuffer(url).then((buf) => {
-      if (buf && !this.muted && this.voicesEnabled) {
+      if (this.muted || !this.voicesEnabled) return;
+      if (buf) {
         this.playDecodedBuffer(buf, category, { pan, gainScale, rate, isPriority: force });
+      } else if ((!isCrowd || category === 'crowd_character') && fallbackText) {
+        // Temporary Bengali browser-speech fallback when a WAV clip has not yet been generated
+        this.speakWithBrowserFallback(fallbackText, category, gender, force, speakerFighterId);
       }
     });
   }

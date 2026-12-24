@@ -70,6 +70,7 @@ export default function App() {
   const engineRef = useRef<FightingGameEngine | null>(null);
   const pendingMatchRef = useRef<MatchConfig | null>(null);
   const lastRewardedSummaryRef = useRef<VictorySummary | null>(null);
+  const wasPausedBeforeSettingsRef = useRef<boolean>(false);
 
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
   const [progression, setProgression] = useState<PlayerProgression>(() => loadProgression());
@@ -169,6 +170,31 @@ export default function App() {
     });
   }, []);
 
+  const handleOpenSettingsFromHud = useCallback(() => {
+    if (hud?.phase === 'paused') {
+      wasPausedBeforeSettingsRef.current = true;
+    } else if (hud?.phase === 'playing' || hud?.phase === 'intro') {
+      wasPausedBeforeSettingsRef.current = false;
+      engineRef.current?.setPaused(true);
+    } else {
+      wasPausedBeforeSettingsRef.current = false;
+    }
+    setSettingsOpen(true);
+  }, [hud?.phase]);
+
+  const handleOpenSettingsFromPause = useCallback(() => {
+    wasPausedBeforeSettingsRef.current = true;
+    setSettingsOpen(true);
+  }, []);
+
+  const handleCloseSettings = useCallback(() => {
+    setSettingsOpen(false);
+    if (!wasPausedBeforeSettingsRef.current && hud?.phase === 'paused') {
+      engineRef.current?.setPaused(false);
+    }
+    wasPausedBeforeSettingsRef.current = false;
+  }, [hud?.phase]);
+
   const launchMatchWithGuideCheck = useCallback((cfg: MatchConfig) => {
     setMatchConfig(cfg);
     setSetupOpen(false);
@@ -262,6 +288,14 @@ export default function App() {
     []
   );
 
+  const handleDefenseAction = useCallback((joyX: number, joyY: number): string => {
+    return engineRef.current?.triggerDefenseAction(joyX, joyY) ?? '';
+  }, []);
+
+  const handleDefenseHold = useCallback((held: boolean) => {
+    engineRef.current?.setBlockHeld(held);
+  }, []);
+
   const handleJoystick = useCallback((x: number, y: number) => {
     engineRef.current?.setVirtualJoystick(x, y);
   }, []);
@@ -319,6 +353,7 @@ export default function App() {
           onToggleMute={handleToggleMute}
           onSwitchCamera={handleSwitchCamera}
           onPause={() => engineRef.current?.setPaused(true)}
+          onOpenSettings={handleOpenSettingsFromHud}
           onEscapeMash={() =>
             engineRef.current?.triggerAction(
               hud.submission?.playerIsAttacker ? 'grapple' : 'escape'
@@ -338,6 +373,8 @@ export default function App() {
           onAction={handleAction}
           onMobileAttack={handleMobileAttack}
           onDirectionalDash={handleDirectionalDash}
+          onDefenseAction={handleDefenseAction}
+          onDefenseHold={handleDefenseHold}
           onCameraDrag={handleCameraDrag}
         />
       )}
@@ -373,7 +410,7 @@ export default function App() {
             pendingMatchRef.current = null;
             setControlsOpen(true);
           }}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={handleOpenSettingsFromPause}
           onRematch={() => engineRef.current?.rematch()}
           onReturnTitle={() => engineRef.current?.returnToTitle()}
         />
@@ -392,7 +429,7 @@ export default function App() {
         <SettingsModal
           settings={settings}
           onSave={handleSaveSettings}
-          onClose={() => setSettingsOpen(false)}
+          onClose={handleCloseSettings}
         />
       )}
 

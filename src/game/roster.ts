@@ -31,8 +31,8 @@ export const CHARACTER_ROSTER: Record<FighterId, CharacterSpec> = {
   modi: {
     id: 'modi',
     rosterNumber: '01',
-    name: 'Narendra Modi',
-    shortName: 'Modi',
+    name: 'SODI',
+    shortName: 'SODI',
     inspiredLabel: 'Fictional political-satire character',
     category: 'indian_politics',
     characterClass: 'Strategist Striker',
@@ -74,8 +74,8 @@ export const CHARACTER_ROSTER: Record<FighterId, CharacterSpec> = {
   mamata: {
     id: 'mamata',
     rosterNumber: '02',
-    name: 'Mamata Banerjee',
-    shortName: 'Mamata',
+    name: 'PISI',
+    shortName: 'PISI',
     inspiredLabel: 'Fictional political-satire character',
     category: 'indian_politics',
     characterClass: 'Pace Pressure',
@@ -117,8 +117,8 @@ export const CHARACTER_ROSTER: Record<FighterId, CharacterSpec> = {
   yogi: {
     id: 'yogi',
     rosterNumber: '03',
-    name: 'Yogi Adityanath',
-    shortName: 'Yogi',
+    name: 'OGGY',
+    shortName: 'OGGY',
     inspiredLabel: 'Fictional political-satire character',
     category: 'indian_politics',
     characterClass: 'Heavy Brawler',
@@ -160,8 +160,8 @@ export const CHARACTER_ROSTER: Record<FighterId, CharacterSpec> = {
   rahul: {
     id: 'rahul',
     rosterNumber: '04',
-    name: 'Rahul Gandhi',
-    shortName: 'Rahul',
+    name: 'RAHUL',
+    shortName: 'RAHUL',
     inspiredLabel: 'Fictional political-satire character',
     category: 'indian_politics',
     characterClass: 'Endurance Striker',

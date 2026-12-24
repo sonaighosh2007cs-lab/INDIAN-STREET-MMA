@@ -791,10 +791,14 @@ export function updateFighterRigAnimation(
       _pose.hipRRx = -0.78;
       _pose.kneeRRx = 1.38;
       break;
-    case 'block':
-      _pose.hipsY -= 0.05;
-      _pose.torsoRx = 0.24;
-      _pose.headRx = 0.12;
+    case 'block': {
+      const weave = Math.sin(t * 4.2);
+      _pose.hipsY -= 0.06 + Math.abs(weave) * 0.02;
+      _pose.torsoRx = 0.26;
+      _pose.torsoRz = weave * 0.08;
+      _pose.headRx = 0.14 + Math.cos(t * 4.2) * 0.05;
+      _pose.headRz = -weave * 0.12;
+      _pose.headRy = weave * 0.1;
       _pose.shLRx = -1.72;
       _pose.shLRz = -0.2;
       _pose.elLRx = -1.8;
@@ -805,17 +809,69 @@ export function updateFighterRigAnimation(
         applyLocomotionLegs(Math.min(0.65, moveSpeed / 3.2), true);
       }
       break;
+    }
     case 'dodge': {
       const slip = Math.sin(prog * Math.PI);
       const s = state.dodgeSign >= 0 ? 1 : -1;
-      _pose.hipsY -= 0.18 * slip;
-      _pose.torsoRz = 0.48 * s * slip;
-      _pose.torsoRx = 0.3 * slip;
-      _pose.hipsX = 0.2 * s * slip;
-      _pose.kneeLRx += 0.34 * slip;
-      _pose.kneeRRx += 0.34 * slip;
-      _pose.shLRx = -1.35;
-      _pose.shRRx = -1.35;
+      const dm = state.defenseMove ?? 'dash';
+      if (dm === 'slip_left' || dm === 'slip_right') {
+        // Sharp boxing head slip: snaps head & upper torso sideways off centerline with tight high guard
+        _pose.hipsY -= 0.14 * slip;
+        _pose.hipsX = 0.16 * s * slip;
+        _pose.torsoRz = 0.56 * s * slip;
+        _pose.torsoRy = -0.32 * s * slip;
+        _pose.torsoRx = 0.26 * slip;
+        _pose.headRz = 0.42 * s * slip;
+        _pose.headRy = -0.26 * s * slip;
+        _pose.headRx = 0.16 * slip;
+        _pose.kneeLRx += 0.28 * slip;
+        _pose.kneeRRx += 0.28 * slip;
+        _pose.shLRx = -1.68;
+        _pose.elLRx = -1.82;
+        _pose.shRRx = -1.68;
+        _pose.elRRx = -1.82;
+      } else if (dm === 'roll') {
+        // Semicircular bob-and-weave head roll underneath hooks & high kicks
+        const arc = Math.cos(prog * Math.PI); // +1 -> -1 weave across centerline
+        _pose.hipsY -= 0.34 * slip;
+        _pose.hipsX = -arc * 0.2 * s * slip;
+        _pose.torsoRx = 0.54 * slip;
+        _pose.torsoRz = arc * 0.48 * s * slip;
+        _pose.torsoRy = arc * 0.3 * s * slip;
+        _pose.headRx = -0.24 * slip;
+        _pose.headRz = -arc * 0.22 * s * slip;
+        _pose.kneeLRx += 0.62 * slip;
+        _pose.kneeRRx += 0.62 * slip;
+        _pose.hipLRx -= 0.34 * slip;
+        _pose.hipRRx -= 0.34 * slip;
+        _pose.shLRx = -1.62;
+        _pose.elLRx = -1.78;
+        _pose.shRRx = -1.62;
+        _pose.elRRx = -1.78;
+      } else if (dm === 'duck') {
+        // Tight defensive duck / pull-back
+        _pose.hipsY -= 0.36 * slip;
+        _pose.hipsZ = -0.14 * slip;
+        _pose.torsoRx = 0.5 * slip;
+        _pose.headRx = -0.28 * slip;
+        _pose.kneeLRx += 0.68 * slip;
+        _pose.kneeRRx += 0.68 * slip;
+        _pose.hipLRx -= 0.36 * slip;
+        _pose.hipRRx -= 0.36 * slip;
+        _pose.shLRx = -1.75;
+        _pose.elLRx = -1.85;
+        _pose.shRRx = -1.75;
+        _pose.elRRx = -1.85;
+      } else {
+        _pose.hipsY -= 0.18 * slip;
+        _pose.torsoRz = 0.48 * s * slip;
+        _pose.torsoRx = 0.3 * slip;
+        _pose.hipsX = 0.2 * s * slip;
+        _pose.kneeLRx += 0.34 * slip;
+        _pose.kneeRRx += 0.34 * slip;
+        _pose.shLRx = -1.35;
+        _pose.shRRx = -1.35;
+      }
       break;
     }
     case 'strike':
@@ -849,55 +905,66 @@ export function updateFighterRigAnimation(
       _pose.kneeRRx = 0.46;
       break;
     case 'takedown_atk': {
-      const lunge = Math.sin(Math.min(1, prog * 1.15) * Math.PI);
+      const clampedProg = Math.min(1, Math.max(0, prog));
+      const arc = Math.sin(clampedProg * Math.PI);
+      const settle = THREE.MathUtils.smoothstep(clampedProg, 0, 0.22);
       if (state.takedownType === 'judo_throw') {
-        _pose.hipsY = 0.82;
-        _pose.hipsRy = 1.6 * lunge;
-        _pose.torsoRx = 0.72 * lunge;
-        _pose.shLRx = -1.75;
-        _pose.shRRx = -1.65;
-        _pose.elLRx = -0.6;
-        _pose.elRRx = -0.6;
+        _pose.hipsY = 0.88 - 0.1 * arc;
+        _pose.hipsRy = 1.35 * arc;
+        _pose.torsoRx = 0.58 * arc;
+        _pose.shLRx = -1.65;
+        _pose.shRRx = -1.55;
+        _pose.elLRx = -0.65;
+        _pose.elRRx = -0.65;
       } else {
-        // Single-leg / double-leg / level-change shoot
-        _pose.hipsY = 0.56;
-        _pose.torsoRx = 0.68;
-        _pose.headRx = -0.45;
+        // Controlled single-leg / double-leg / level-change shoot staying tightly connected
+        _pose.hipsY = THREE.MathUtils.lerp(0.88, 0.58, settle);
+        _pose.torsoRx = THREE.MathUtils.lerp(0.15, 0.62, settle);
+        _pose.headRx = -0.4;
         _pose.shLRx = -1.25;
         _pose.shRRx = -1.25;
-        _pose.elLRx = -0.55;
-        _pose.elRRx = -0.55;
-        _pose.hipLRx = -1.1;
-        _pose.kneeLRx = 1.45;
-        _pose.hipRRx = 0.55;
-        _pose.kneeRRx = 1.3;
+        _pose.elLRx = -0.58;
+        _pose.elRRx = -0.58;
+        _pose.hipLRx = -1.05 * settle;
+        _pose.kneeLRx = 1.35 * settle;
+        _pose.hipRRx = 0.45 * settle;
+        _pose.kneeRRx = 1.2 * settle;
       }
       break;
     }
     case 'takedown_def': {
-      // Sprawl / airborne arc during throw
-      const arc = Math.sin(prog * Math.PI);
-      _pose.hipsY = state.takedownType === 'judo_throw' ? 0.9 + arc * 0.55 : 0.62;
-      _pose.hipsRx = state.takedownType === 'judo_throw' ? -prog * 1.55 : -0.45 * arc;
-      _pose.shLRx = -0.4;
-      _pose.shRRx = -0.4;
-      _pose.hipLRx = 0.4;
-      _pose.hipRRx = 0.4;
+      // Controlled sprawl / close-range hip-throw arc (never floats far away)
+      const clampedProg = Math.min(1, Math.max(0, prog));
+      const arc = Math.sin(clampedProg * Math.PI);
+      const drop = THREE.MathUtils.smoothstep(clampedProg, 0.55, 1.0);
+      if (state.takedownType === 'judo_throw') {
+        _pose.hipsY = THREE.MathUtils.lerp(0.88 + arc * 0.26, 0.28, drop);
+        _pose.hipsRx = -clampedProg * 1.35;
+      } else {
+        _pose.hipsY = THREE.MathUtils.lerp(0.84, 0.6, arc * 0.8 + drop * 0.2);
+        _pose.hipsRx = -0.35 * arc;
+      }
+      _pose.shLRx = -0.5;
+      _pose.shRRx = -0.5;
+      _pose.elLRx = -0.8;
+      _pose.elRRx = -0.8;
+      _pose.hipLRx = 0.35 * arc;
+      _pose.hipRRx = 0.35 * arc;
       break;
     }
     case 'takedown_escape': {
-      // Explosive sprawl push-away creating clean standing separation!
-      const sp = Math.sin(prog * Math.PI);
-      _pose.hipsY = 0.64 + (1 - sp) * 0.28;
-      _pose.torsoRx = 0.58 * sp;
-      _pose.shLRx = -1.45;
-      _pose.shRRx = -1.45;
-      _pose.elLRx = -0.35;
-      _pose.elRRx = -0.35;
-      _pose.hipLRx = 0.65 * sp;
-      _pose.hipRRx = 0.55 * sp;
-      _pose.kneeLRx = 0.35;
-      _pose.kneeRRx = 0.35;
+      // Smooth sprawl push-back straight back into standing fighting guard
+      const sp = Math.sin(Math.min(1, Math.max(0, prog)) * Math.PI);
+      _pose.hipsY = 0.68 + (1 - sp) * 0.22;
+      _pose.torsoRx = 0.48 * sp;
+      _pose.shLRx = -1.35;
+      _pose.shRRx = -1.35;
+      _pose.elLRx = -0.5;
+      _pose.elRRx = -0.5;
+      _pose.hipLRx = 0.5 * sp;
+      _pose.hipRRx = 0.42 * sp;
+      _pose.kneeLRx = 0.38;
+      _pose.kneeRRx = 0.38;
       break;
     }
     case 'ground_top': {

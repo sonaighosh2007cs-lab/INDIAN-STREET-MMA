@@ -562,6 +562,35 @@ export const BENGALI_CROWD_POSITIVE: DialogueLine[] = [
     subtext: 'Strike! Do not let go!',
     audioUrls: ['/audio/bengali/crowd/marun_chharben_na_m1.wav'],
   },
+  {
+    text: 'বাহ! দারুণ দারুণ!',
+    subtext: 'Wow! Awesome awesome!',
+    audioUrls: [
+      '/audio/bengali/crowd/bah_ki_mar_m1.wav',
+      '/audio/bengali/crowd/bah_ki_mar_f1.wav',
+    ],
+  },
+  {
+    text: 'খুব জোরে মারুন!',
+    subtext: 'Hit very hard!',
+    audioUrls: [
+      '/audio/bengali/crowd/aro_marun_m1.wav',
+      '/audio/bengali/crowd/heavy_marche_m1.wav',
+    ],
+  },
+  {
+    text: 'ও কি মারল!',
+    subtext: 'What a hit!',
+    audioUrls: [
+      '/audio/bengali/crowd/heavy_marche_m1.wav',
+      '/audio/bengali/crowd/bah_ki_mar_m1.wav',
+    ],
+  },
+  {
+    text: 'মারুন দিদি, মারুন!',
+    subtext: 'Go Didi, strike!',
+    audioUrls: ['/audio/bengali/crowd/marun_marun_m1.wav'],
+  },
 ];
 
 // Backward-compatible alias
@@ -625,11 +654,11 @@ export const BENGALI_CROWD_EVENTS: Record<
 export const BENGALI_CROWD_CHARACTER: Record<string, DialogueLine[]> = {
   mamata: [
     {
-      text: 'মারুন দিদি, মারুন!',
-      subtext: 'Go Didi, strike!',
+      text: 'মারুন পিসি, মারুন!',
+      subtext: 'Go PISI, strike!',
       audioUrls: [
-        '/audio/bengali/crowd/marun_didi_m1.wav',
-        '/audio/bengali/crowd/marun_didi_f1.wav',
+        '/audio/bengali/crowd/marun_pisi_m1.wav',
+        '/audio/bengali/crowd/marun_pisi_f1.wav',
       ],
     },
     BENGALI_CROWD_POSITIVE[5],
@@ -678,6 +707,7 @@ export const BENGALI_PLAYER_DIALOGUE: {
   miss: DialogueLine[];
   damage: DialogueLine[];
   knockback: DialogueLine[];
+  idle_taunt: DialogueLine[];
   round_win: DialogueLine[];
   match_win: DialogueLine[];
   victory_ludo: DialogueLine[];
@@ -714,6 +744,12 @@ export const BENGALI_PLAYER_DIALOGUE: {
       audioUrl: '/audio/bengali/player/ar_parbi_na_m.wav',
       femaleAudioUrl: '/audio/bengali/player/ar_parbi_na_f.wav',
     },
+    {
+      text: 'ধুর, একদম ফালতু!',
+      subtext: 'Ugh, total rubbish!',
+      audioUrl: '/audio/bengali/player/street_angry_1_m.wav',
+      femaleAudioUrl: '/audio/bengali/player/street_angry_1_f.wav',
+    },
   ],
   taunt: [
     {
@@ -739,6 +775,12 @@ export const BENGALI_PLAYER_DIALOGUE: {
       subtext: 'I will defeat you!',
       audioUrl: '/audio/bengali/player/toke_hariyei_chharbo_m.wav',
       femaleAudioUrl: '/audio/bengali/player/toke_hariyei_chharbo_f.wav',
+    },
+    {
+      text: 'আরে, তোর কেমন খেলা দ্যাখ!',
+      subtext: 'Hey, look how you fight!',
+      audioUrl: '/audio/bengali/player/street_taunt_2_m.wav',
+      femaleAudioUrl: '/audio/bengali/player/street_taunt_2_f.wav',
     },
   ],
   miss: [
@@ -780,6 +822,12 @@ export const BENGALI_PLAYER_DIALOGUE: {
       audioUrl: '/audio/bengali/player/dmg_tham_dekha_m.wav',
       femaleAudioUrl: '/audio/bengali/player/dmg_tham_dekha_f.wav',
     },
+    {
+      text: 'ওরে গাধা, আমায় মারবি?!',
+      subtext: 'Hey fool, you dare hit me?!',
+      audioUrl: '/audio/bengali/player/street_angry_3_m.wav',
+      femaleAudioUrl: '/audio/bengali/player/street_angry_3_f.wav',
+    },
   ],
   knockback: [
     {
@@ -787,6 +835,32 @@ export const BENGALI_PLAYER_DIALOGUE: {
       subtext: 'You hit me? Wait, I will show you!',
       audioUrl: '/audio/bengali/player/knockback_angry_m.wav',
       femaleAudioUrl: '/audio/bengali/player/knockback_angry_f.wav',
+    },
+    {
+      text: 'থাম, তোকে দেখাচ্ছি!',
+      subtext: 'Wait, I will show you!',
+      audioUrl: '/audio/bengali/player/dmg_tham_dekha_m.wav',
+      femaleAudioUrl: '/audio/bengali/player/dmg_tham_dekha_f.wav',
+    },
+    {
+      text: 'ওরে দাঁড়া, দাঁড়া!',
+      subtext: 'Hey, hold on!',
+      audioUrl: '/audio/bengali/player/dmg_ore_dara_m.wav',
+      femaleAudioUrl: '/audio/bengali/player/dmg_ore_dara_f.wav',
+    },
+    {
+      text: 'এবার দেখ!',
+      subtext: 'Watch this now!',
+      audioUrl: '/audio/bengali/player/ebar_dekh_m.wav',
+      femaleAudioUrl: '/audio/bengali/player/ebar_dekh_f.wav',
+    },
+  ],
+  idle_taunt: [
+    {
+      text: 'ভয় পেয়ে গেলি?',
+      subtext: 'Got scared?',
+      audioUrl: '/audio/bengali/player/idle_taunt_m.wav',
+      femaleAudioUrl: '/audio/bengali/player/idle_taunt_f.wav',
     },
   ],
   round_win: [
@@ -823,7 +897,7 @@ export const BENGALI_PLAYER_DIALOGUE: {
       femaleAudioUrl: '/audio/bengali/player/taunt_ludo_only_f.wav',
     },
     {
-      text: 'এই গেম তোর জন্য না!',
+      text: 'এই গেম তোর জন্যে না!',
       subtext: 'This game is not for you!',
       audioUrl: '/audio/bengali/player/taunt_not_your_game_m.wav',
       femaleAudioUrl: '/audio/bengali/player/taunt_not_your_game_f.wav',
@@ -844,6 +918,12 @@ export const BENGALI_PLAYER_DIALOGUE: {
     },
   ],
   defeat: [
+    {
+      text: 'বাড়ি গিয়ে লুডো খেল!',
+      subtext: 'Go home and play Ludo!',
+      audioUrl: '/audio/bengali/player/taunt_ludo_only_m.wav',
+      femaleAudioUrl: '/audio/bengali/player/taunt_ludo_only_f.wav',
+    },
     {
       text: 'ধুর! ঠিক করে মার!',
       subtext: 'Next time!',
@@ -887,6 +967,13 @@ export const BENGALI_REFEREE_WARNINGS: DialogueLine[] = [
     audioUrl: '/audio/bengali/referee/amake_marben_na.wav',
   },
 ];
+
+// Dedicated annoyed/funny referee reaction when actually struck by a fighter
+export const BENGALI_REFEREE_HIT_COMPLAINT: DialogueLine = {
+  text: 'নিজেদের মধ্যে মারপিট করো, আমাকে কেন মারছো?',
+  subtext: 'Fight each other, why are you hitting me?',
+  audioUrl: '/audio/bengali/referee/nijeder_modhye_marpit.wav',
+};
 
 // Bengali referee callouts for round events (ONLY round start says English "FIGHT!")
 export const BENGALI_REFEREE_CALLOUTS = {

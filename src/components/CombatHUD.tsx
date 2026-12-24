@@ -1,4 +1,4 @@
-import { Camera, Pause, Volume2, VolumeX } from 'lucide-react';
+import { Camera, Pause, Settings, Volume2, VolumeX } from 'lucide-react';
 import { DIFFICULTY_SPECS, FIGHTING_STYLES, WEAPONS } from '../game/constants';
 import { HudSnapshot } from '../game/types';
 import { FullscreenButton } from './FullscreenButton';
@@ -9,6 +9,7 @@ interface CombatHUDProps {
   onToggleMute: () => void;
   onSwitchCamera: () => void;
   onPause: () => void;
+  onOpenSettings: () => void;
   onEscapeMash: () => void;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
@@ -20,6 +21,7 @@ export function CombatHUD({
   onToggleMute,
   onSwitchCamera,
   onPause,
+  onOpenSettings,
   onEscapeMash,
   isFullscreen,
   onToggleFullscreen,
@@ -46,7 +48,7 @@ export function CombatHUD({
 
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between"
+      className="pointer-events-none fixed inset-0 z-40 flex flex-col justify-between"
       style={{
         paddingLeft: 'max(8px, env(safe-area-inset-left))',
         paddingRight: 'max(8px, env(safe-area-inset-right))',
@@ -185,35 +187,68 @@ export function CombatHUD({
           )}
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1.5">
+        <div
+          className="pointer-events-auto relative z-10 flex items-center gap-1.5"
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+        >
           <button
             type="button"
-            onClick={onSwitchCamera}
-            className="flex items-center gap-1 rounded border border-white/15 bg-zinc-950/85 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-zinc-800 transition-colors"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSwitchCamera();
+            }}
+            className="flex min-h-[30px] cursor-pointer items-center gap-1 rounded border border-white/15 bg-zinc-950/88 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-zinc-800 active:scale-95 transition-colors touch-manipulation"
             title="Switch Camera (V)"
+            aria-label="Switch Camera"
           >
             <Camera className="h-3.5 w-3.5 text-amber-400" />
             <span>{hud.cameraMode === 'side' ? 'SIDE' : hud.cameraMode === 'fpp' ? 'FPP' : 'TPP'}</span>
           </button>
           <button
             type="button"
-            onClick={onToggleMute}
-            className="rounded border border-white/15 bg-zinc-950/85 p-1.5 text-zinc-200 hover:bg-zinc-800 transition-colors"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleMute();
+            }}
+            className="flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded border border-white/15 bg-zinc-950/88 text-zinc-200 hover:bg-zinc-800 active:scale-95 transition-colors touch-manipulation"
             aria-label={muted ? 'Unmute audio' : 'Mute audio'}
+            title={muted ? 'Unmute audio' : 'Mute audio'}
           >
             {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
           </button>
           <button
             type="button"
-            onClick={onPause}
-            className="rounded border border-white/15 bg-zinc-950/85 p-1.5 text-zinc-200 hover:bg-zinc-800 transition-colors"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenSettings();
+            }}
+            className="flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded border border-white/15 bg-zinc-950/88 text-zinc-200 hover:bg-zinc-800 active:scale-95 transition-colors touch-manipulation"
+            aria-label="Settings"
+            title="Settings"
+          >
+            <Settings className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onPause();
+            }}
+            className="flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded border border-white/15 bg-zinc-950/88 text-zinc-200 hover:bg-zinc-800 active:scale-95 transition-colors touch-manipulation"
             aria-label="Pause"
+            title="Pause"
           >
             <Pause className="h-3.5 w-3.5" />
           </button>
           <FullscreenButton
             isFullscreen={isFullscreen}
             onToggle={onToggleFullscreen}
+            className="h-[30px] w-[30px] cursor-pointer touch-manipulation"
           />
         </div>
       </div>

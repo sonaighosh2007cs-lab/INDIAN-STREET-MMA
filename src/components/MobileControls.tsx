@@ -9,6 +9,8 @@ interface MobileControlsProps {
   onAction: (action: ControlAction) => void;
   onMobileAttack: (kind: 'punch' | 'kick', joyX: number, joyY: number) => string;
   onDirectionalDash: (dir: 'forward' | 'backward' | 'left' | 'right') => void;
+  onDefenseAction: (joyX: number, joyY: number) => string;
+  onDefenseHold: (held: boolean) => void;
   onCameraDrag: (dx: number, dy: number) => void;
 }
 
@@ -33,11 +35,14 @@ export function MobileControls({
   onAction,
   onMobileAttack,
   onDirectionalDash,
+  onDefenseAction,
+  onDefenseHold,
   onCameraDrag,
 }: MobileControlsProps) {
   const joyBaseRef = useRef<HTMLDivElement | null>(null);
   const joyPointerIdRef = useRef<number | null>(null);
   const camPointerIdRef = useRef<number | null>(null);
+  const defPointerIdRef = useRef<number | null>(null);
   const joyVecRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const dragRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
@@ -60,6 +65,7 @@ export function MobileControls({
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const [joyActive, setJoyActive] = useState(false);
   const [moveHint, setMoveHint] = useState('');
+  const [defenseHeld, setDefenseHeld] = useState(false);
   const [pressedBtn, setPressedBtn] = useState<'punch' | 'kick' | 'takedown' | 'escape' | 'weapon' | null>(null);
 
   const isPlaying = visible && hud.phase === 'playing';
@@ -75,23 +81,27 @@ export function MobileControls({
     if (!isPlaying) {
       joyPointerIdRef.current = null;
       camPointerIdRef.current = null;
+      defPointerIdRef.current = null;
       joyVecRef.current = { x: 0, y: 0 };
       setKnob({ x: 0, y: 0 });
       setJoyActive(false);
+      setDefenseHeld(false);
       setMoveHint('');
       setPressedBtn(null);
       flickStateRef.current.armed = true;
       flickStateRef.current.activePeakDir = null;
       onJoystick(0, 0);
+      onDefenseHold(false);
     }
-  }, [isPlaying, onJoystick]);
+  }, [isPlaying, onJoystick, onDefenseHold]);
 
   useEffect(() => {
     return () => {
       if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
       onJoystick(0, 0);
+      onDefenseHold(false);
     };
-  }, [onJoystick]);
+  }, [onJoystick, onDefenseHold]);
 
   if (!isPlaying) return null;
 
@@ -209,29 +219,29 @@ export function MobileControls({
     }, 110);
   };
 
-  // Determine exact contextual state for all 4 main buttons
+  // Determine exact contextual state for all 4 main buttons (Punch & Kick kept untouched!)
   const punchDisabled = isStunLocked || isGroundBottom || isSubDef || isTdEscape;
   const kickDisabled = isStunLocked || isGroundBottom || isSubDef || isTdEscape;
   const kickIsSubmission = isGroundTop || isSubAtk;
-  const takedownIsEscape = isTdEscape;
-  const takedownDisabled = isStunLocked || isGroundTop || isGroundBottom || isSubAtk || isSubDef;
-  const escapeActive = isTdEscape || isGroundBottom || isSubDef || isClinch || isGroundTop;
-  const escapeDisabled = isStunLocked || (!escapeActive && isStanding);
+
+  // Button 3 (Takedown slot): TAKEDOWN -> SUBMISSION (on top) / ESCAPE! (taken down / under pressure)
+  const takedownIsSubmission = isGroundTop || isSubAtk;
+  const takedownIsEscape = isTdEscape || isGroundBottom || isSubDef;
+  const takedownDisabled = isStunLocked && !takedownIsEscape;
+
+  // Button 4 (old Escape slot): always active DEFENSE (head movement, slip, roll, guard, escape)
+  const defenseDisabled = isStunLocked;
 
   const punchLabel = isGroundTop ? 'GROUND PUNCH' : 'PUNCH';
   const kickLabel = kickIsSubmission ? 'SUBMISSION' : isClinch ? 'KNEE' : 'KICK';
-  const takedownLabel = takedownIsEscape ? 'ESCAPE!' : 'TAKEDOWN';
-  const escapeLabel = isTdEscape
-    ? 'ESCAPE!'
-    : isSubDef
-    ? 'ESCAPE!'
-    : isGroundBottom
-    ? `ESCAPE ${hud.groundEscapeProgress}%`
-    : isGroundTop
-    ? 'STAND UP'
-    : isClinch
-    ? 'BREAK'
-    : 'ESCAPE';
+  const takedownLabel = takedownIsEscape
+    ? isGroundBottom
+      ? `ESCAPE ${hud.groundEscapeProgress}%`
+      : 'ESCAPE!'
+    : takedownIsSubmission
+    ? 'SUBMISSION'
+    : 'TAKEDOWN';
+  const defenseLabel = defenseHeld && isStanding ? 'GUARD' : 'DEFENSE';
 
   const handlePunchDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
@@ -262,7 +272,13 @@ export function MobileControls({
     if (takedownIsEscape) {
       triggerBtnFeedback('takedown');
       onAction('escape');
-      flashHint('ESCAPED!');
+      flashHint(isGroundBottom ? `ESCAPE ${hud.groundEscapeProgress}%` : 'ESCAPED!');
+      return;
+    }
+    if (takedownIsSubmission) {
+      triggerBtnFeedback('takedown');
+      onAction('grapple');
+      flashHint('SUBMISSION!');
       return;
     }
     if (takedownDisabled) return;
@@ -271,13 +287,30 @@ export function MobileControls({
     flashHint('TAKEDOWN');
   };
 
-  const handleEscapeDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+  const handleDefenseDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    if (escapeDisabled) return;
+    if (defenseDisabled) return;
+    defPointerIdRef.current = e.pointerId;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if browser refuses capture
+    }
+    setDefenseHeld(true);
     triggerBtnFeedback('escape');
-    onAction('escape');
-    flashHint(isGroundTop ? 'STAND UP' : isClinch ? 'BREAK' : 'ESCAPE!');
+    const hint = onDefenseAction(joyVecRef.current.x, joyVecRef.current.y);
+    onDefenseHold(true);
+    if (hint) flashHint(hint);
+  };
+
+  const handleDefenseEnd = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (defPointerIdRef.current !== null && defPointerIdRef.current !== e.pointerId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    defPointerIdRef.current = null;
+    setDefenseHeld(false);
+    onDefenseHold(false);
   };
 
   const baseBtnCls =
@@ -293,10 +326,10 @@ export function MobileControls({
         paddingTop: 'max(8px, env(safe-area-inset-top))',
       }}
     >
-      {/* Touch-drag camera orbit/look zone for TPP & FPP modes (kept away from top HUD & thumb controls) */}
+      {/* Touch-drag camera orbit/look zone for TPP & FPP modes (kept strictly below top HUD & above thumb controls) */}
       {(hud.cameraMode === 'tpp' || hud.cameraMode === 'fpp') && (
         <div
-          className="pointer-events-auto fixed right-2 top-20 h-28 w-36 touch-none"
+          className="pointer-events-auto fixed right-2 top-[132px] h-24 w-36 touch-none"
           onPointerDown={(e) => {
             if (camPointerIdRef.current !== null) return;
             camPointerIdRef.current = e.pointerId;
@@ -419,14 +452,16 @@ export function MobileControls({
               <span className="text-[10px] sm:text-[11px] leading-none">{kickLabel}</span>
             </button>
 
-            {/* 3. TAKEDOWN -> ESCAPE! during opponent takedown 1.0s window */}
+            {/* 3. TAKEDOWN -> SUBMISSION (on top) / ESCAPE! (taken down / under pressure) */}
             <button
               type="button"
-              disabled={takedownDisabled && !takedownIsEscape}
+              disabled={takedownDisabled}
               onPointerDown={handleTakedownDown}
               className={`${baseBtnCls} h-14 w-[76px] sm:h-15 sm:w-[86px] ${
                 takedownIsEscape
                   ? 'border-amber-100 bg-amber-500 text-zinc-950 animate-pulse shadow-[0_0_18px_rgba(245,158,11,0.75)]'
+                  : takedownIsSubmission
+                  ? 'border-rose-300 bg-rose-600/90 text-white shadow-[0_0_14px_rgba(244,63,94,0.45)]'
                   : takedownDisabled
                   ? 'border-white/10 bg-zinc-950/45 text-zinc-500'
                   : 'border-orange-400/85 bg-orange-500/28 text-orange-100 active:bg-orange-400 active:text-zinc-950'
@@ -434,32 +469,37 @@ export function MobileControls({
             >
               {takedownIsEscape ? (
                 <ShieldAlert className="h-4 w-4 sm:h-5 sm:w-5" />
+              ) : takedownIsSubmission ? (
+                <Flame className="h-4 w-4 sm:h-5 sm:w-5" />
               ) : (
                 <ArrowDownToLine className="h-4 w-4 sm:h-5 sm:w-5" />
               )}
-              <span className="text-[10px] sm:text-[11px] leading-none">
+              <span className="text-[10px] sm:text-[11px] leading-none text-center">
                 {takedownLabel}
-                {takedownIsEscape && hud.takedownEscape
+                {isTdEscape && hud.takedownEscape
                   ? ` ${hud.takedownEscape.timeRemaining.toFixed(1)}s`
                   : ''}
               </span>
             </button>
 
-            {/* 4. ESCAPE (contextual takedown escape / mount escape / submission escape / clinch break) */}
+            {/* 4. DEFENSE (head movement, slipping, rolling, guard & applicable escape mechanics) */}
             <button
               type="button"
-              disabled={escapeDisabled}
-              onPointerDown={handleEscapeDown}
+              disabled={defenseDisabled}
+              onPointerDown={handleDefenseDown}
+              onPointerUp={handleDefenseEnd}
+              onPointerCancel={handleDefenseEnd}
+              onLostPointerCapture={handleDefenseEnd}
               className={`${baseBtnCls} h-14 w-[76px] sm:h-15 sm:w-[86px] ${
-                escapeDisabled
+                defenseDisabled
                   ? 'border-white/12 bg-zinc-950/45 text-zinc-500'
-                  : isTdEscape || isSubDef || isGroundBottom
+                  : defenseHeld || isTdEscape || isSubDef || isGroundBottom
                   ? 'border-emerald-200 bg-emerald-500 text-zinc-950 shadow-[0_0_16px_rgba(16,185,129,0.55)]'
                   : 'border-emerald-400/80 bg-emerald-500/28 text-emerald-100'
               } ${pressedBtn === 'escape' ? 'scale-90' : ''}`}
             >
               <ShieldAlert className="h-4 w-4 sm:h-5 sm:w-5" />
-              <span className="text-[10px] sm:text-[11px] leading-none text-center">{escapeLabel}</span>
+              <span className="text-[10px] sm:text-[11px] leading-none text-center">{defenseLabel}</span>
             </button>
           </div>
         </div>

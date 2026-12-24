@@ -30,18 +30,18 @@ const CLIPS = [
     style: 'Loud, excited Bengali female spectator cheering passionately in a packed fighting arena, authentic Kolkata Bengali accent, crisp clear pronunciation of Marun',
   },
   {
-    file: 'crowd/marun_didi_m1.wav',
-    text: 'মারুন দিদি, মারুন!',
+    file: 'crowd/marun_pisi_m1.wav',
+    text: 'মারুন পিসি, মারুন!',
     lang: 'bn-IN',
     voice: 'Fenrir',
-    style: 'Passionate, roaring Bengali male fan shouting loudly from the ringside crowd, natural Kolkata accent, clearly pronouncing Marun Didi Marun',
+    style: 'Passionate, roaring Bengali male fan shouting loudly from the ringside crowd, natural Kolkata accent, clearly pronouncing Marun Pisi Marun',
   },
   {
-    file: 'crowd/marun_didi_f1.wav',
-    text: 'মারুন দিদি, মারুন!',
+    file: 'crowd/marun_pisi_f1.wav',
+    text: 'মারুন পিসি, মারুন!',
     lang: 'bn-IN',
     voice: 'Zephyr',
-    style: 'Thrilled Bengali female fan shouting loudly and cheerfully at a live match, authentic Bengali accent, crystal clear Marun Didi Marun',
+    style: 'Thrilled Bengali female fan shouting loudly and cheerfully at a live match, authentic Bengali accent, crystal clear Marun Pisi Marun',
   },
   {
     file: 'crowd/darun_hochhe_m1.wav',
@@ -228,7 +228,7 @@ const CLIPS = [
     style: 'Mocking, amused, taunting Bengali fighter laughing at an opponent miss',
   },
 
-  // === PLAYER VOICEOVER: FEMALE FIGHTER (for Mamata / female characters) ===
+  // === PLAYER VOICEOVER: FEMALE FIGHTER (for PISI / female characters) ===
   {
     file: 'player/miss_korli_f.wav',
     text: 'মিস করলি!',

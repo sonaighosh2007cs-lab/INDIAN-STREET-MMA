@@ -11,6 +11,7 @@ import {
   BENGALI_CROWD_POSITIVE,
   BENGALI_PLAYER_DIALOGUE,
   BENGALI_REFEREE_CALLOUTS,
+  BENGALI_REFEREE_HIT_COMPLAINT,
   BENGALI_REFEREE_WARNINGS,
   CHARACTERS,
   DEFAULT_MATCH_CONFIG,
@@ -154,9 +155,18 @@ export class FightingGameEngine {
   private crowdPosToggle = 0;
   private kickVarietyCounter = 0;
   private lastCelebrationIdx = -1;
-  private lastPlayerDialogueTime = -10;
-  private lastDamageVoiceTime = -10;
-  private lastKnockbackVoiceTime = -10;
+  private lastPlayerDialogueTime = -20;
+  private lastDamageVoiceTime = -20;
+  private lastKnockbackVoiceTime = -20;
+  private lastGetUpVoiceTime = -20;
+  private lastRefComplaintTime = -20;
+  private playerIdleTimer = 0;
+  private lastIdleTauntTime = -20;
+  private defenseMoveCycle = 0;
+  private lastVoiceTimeByFighter: Record<'player' | 'opponent', number> = {
+    player: -20,
+    opponent: -20,
+  };
 
   private bubbles: (CrowdBubble & { ttl: number })[] = [];
   private bubbleIdCounter = 1;
@@ -550,6 +560,7 @@ export class FightingGameEngine {
       moveBlend: 0,
       landingTimer: 0,
       dodgeSign: 1,
+      defenseMove: 'dash',
       prevIsGrounded: true,
       consecutiveHitsTaken: 0,
       accumulatedImpact: 0,
@@ -751,6 +762,7 @@ export class FightingGameEngine {
     this.takedownAiEscapeDelay = 99;
     this.groundEscapeProgress = 0;
     this.refereeHitTimer = 0;
+    this.playerIdleTimer = 0;
     this.lastSubAtkTapTime = -10;
     this.lastSubDefTapTime = -10;
     this.lastGroundEscTapTime = -10;
@@ -826,8 +838,14 @@ export class FightingGameEngine {
     this.p2RoundCarryEnergy = 100;
     this.p1RoundHpDelta = 0;
     this.p2RoundHpDelta = 0;
-    this.lastDamageVoiceTime = -10;
-    this.lastKnockbackVoiceTime = -10;
+    this.lastPlayerDialogueTime = -20;
+    this.lastDamageVoiceTime = -20;
+    this.lastKnockbackVoiceTime = -20;
+    this.lastGetUpVoiceTime = -20;
+    this.lastRefComplaintTime = -20;
+    this.playerIdleTimer = 0;
+    this.lastIdleTauntTime = -20;
+    this.lastVoiceTimeByFighter = { player: -20, opponent: -20 };
     this.matchElapsedSeconds = 0;
     this.victorySummary = null;
     this.bubbles = [];
@@ -868,19 +886,16 @@ export class FightingGameEngine {
       !FEMALE_FIGHTER_IDS.has(config.playerFighter) || !FEMALE_FIGHTER_IDS.has(config.opponentFighter);
     this.sound.preloadMatchAudio(hasFemale, hasMale);
     this.sound.playCrowdBurst(
-      hasFemale
-        ? [
-            '/audio/bengali/crowd/marun_didi_m1.wav',
-            '/audio/bengali/crowd/marun_marun_f1.wav',
-            '/audio/bengali/crowd/marun_didi_f1.wav',
-          ]
-        : [
-            '/audio/bengali/crowd/marun_marun_m1.wav',
-            '/audio/bengali/crowd/marun_marun_f1.wav',
-            '/audio/bengali/crowd/aro_marun_m1.wav',
-          ],
+      [
+        '/audio/bengali/crowd/marun_marun_m1.wav',
+        '/audio/bengali/crowd/marun_marun_f1.wav',
+        '/audio/bengali/crowd/aro_marun_m1.wav',
+      ],
       0.7
     );
+    if (hasFemale && !this.sound.isDialogueBusy()) {
+      this.sound.speakCategory('crowd_character', BENGALI_CROWD_CHARACTER.mamata[0], true);
+    }
     this.emitHud();
   }
 
@@ -1068,6 +1083,7 @@ export class FightingGameEngine {
   public triggerDirectionalDash(dir: 'forward' | 'backward' | 'left' | 'right') {
     this.sound.unlock();
     if (this.phase !== 'playing') return;
+    this.playerIdleTimer = 0;
     const p = this.p1;
     const canDash =
       p.state === 'idle' || p.state === 'move' || p.state === 'block' || p.state === 'crouch';
@@ -1113,6 +1129,7 @@ export class FightingGameEngine {
     p.stateDuration = 0.28;
     p.dodgeCooldown = 0.52;
     p.dodgeSign = dir === 'left' ? -1 : 1;
+    p.defenseMove = 'dash';
     p.dodgeDirX = dx / len;
     p.dodgeDirZ = dz / len;
     p.energy = Math.max(0, p.energy - 10);
@@ -1128,6 +1145,7 @@ export class FightingGameEngine {
   ): string {
     this.sound.unlock();
     if (this.phase !== 'playing') return '';
+    this.playerIdleTimer = 0;
 
     const p = this.p1;
     const now = this.elapsedTime;
@@ -1296,6 +1314,144 @@ export class FightingGameEngine {
   public setBlockHeld(held: boolean) {
     this.touchBlockHeld = held;
     this.p1.blocking = held || this.isActionHeld('block');
+  }
+
+  public triggerDefenseAction(joyX: number, joyY: number): string {
+    this.sound.unlock();
+    if (this.phase !== 'playing') return '';
+    this.playerIdleTimer = 0;
+    const p = this.p1;
+    const opp = this.p2;
+
+    // 1. Takedown instant escape window
+    if (this.takedownEscapeActive && this.takedownDefender === p && this.takedownAttacker) {
+      this.handleFighterAction(p, opp, 'escape');
+      return 'ESCAPED!';
+    }
+
+    // 2. Submission escape struggle
+    if (this.submissionActive && p.state === 'submission_def') {
+      this.handleFighterAction(p, opp, 'escape');
+      return 'ESCAPE!';
+    }
+
+    // 3. Ground defense / mount escape (tap builds escape, holding raises ground_defense guard)
+    if (p.state === 'ground_bottom' || p.state === 'ground_defense') {
+      this.handleFighterAction(p, opp, 'escape');
+      return 'GROUND ESCAPE';
+    }
+
+    // 4. Ground top disengage / clinch break
+    if (p.state === 'ground_top') {
+      this.handleFighterAction(p, opp, 'escape');
+      return 'STAND UP';
+    }
+    if (p.state === 'clinch_hold') {
+      this.handleFighterAction(p, opp, 'escape');
+      return 'CLINCH BREAK';
+    }
+
+    // 5. Standing defensive head movement, slipping, rolling & ducking
+    const canDefend =
+      p.state === 'idle' || p.state === 'move' || p.state === 'block' || p.state === 'crouch';
+    if (!canDefend) {
+      p.blocking = true;
+      return '';
+    }
+
+    if (p.dodgeCooldown > 0 || p.energy < 5) {
+      p.blocking = true;
+      return 'GUARD';
+    }
+
+    // Decide best defensive movement from joystick input + opponent's live attack
+    let move: 'slip_left' | 'slip_right' | 'roll' | 'duck' = 'slip_left';
+    let label = 'SLIP LEFT!';
+    if (joyX < -0.35) {
+      move = 'slip_left';
+      label = 'SLIP LEFT!';
+    } else if (joyX > 0.35) {
+      move = 'slip_right';
+      label = 'SLIP RIGHT!';
+    } else if (joyY > 0.35) {
+      move = 'roll';
+      label = 'HEAD ROLL!';
+    } else if (opp.state === 'strike' || opp.state === 'weapon_strike') {
+      const incoming = opp.activeStrike;
+      const isWideOrHigh =
+        incoming === 'left_hook' ||
+        incoming === 'right_hook' ||
+        incoming === 'high_kick' ||
+        incoming === 'roundhouse_kick' ||
+        incoming === 'spinning_kick' ||
+        incoming === 'spinning_back_kick' ||
+        incoming === 'spinning_back_fist' ||
+        incoming === 'spinning_kick_360' ||
+        incoming === 'turning_kick_180' ||
+        incoming === 'aerial_turning_kick' ||
+        incoming === 'axe_kick' ||
+        incoming === 'uppercut' ||
+        incoming === 'weapon_swing' ||
+        opp.state === 'weapon_strike';
+      if (isWideOrHigh) {
+        move = 'roll';
+        label = 'HEAD ROLL!';
+      } else if (incoming === 'jab' || incoming === 'back_fist' || incoming === 'palm_strike') {
+        move = 'slip_right';
+        label = 'HEAD SLIP!';
+      } else {
+        move = 'slip_left';
+        label = 'HEAD SLIP!';
+      }
+    } else {
+      const cycle: Array<{ move: 'slip_left' | 'slip_right' | 'roll' | 'duck'; label: string }> = [
+        { move: 'slip_left', label: 'SLIP LEFT!' },
+        { move: 'slip_right', label: 'SLIP RIGHT!' },
+        { move: 'roll', label: 'HEAD ROLL!' },
+        { move: 'duck', label: 'HEAD DUCK!' },
+      ];
+      const pick = cycle[this.defenseMoveCycle % cycle.length];
+      this.defenseMoveCycle += 1;
+      move = pick.move;
+      label = pick.label;
+    }
+
+    p.bufferedAction = null;
+    p.bufferTimer = 0;
+    this.bufferedExplicitVariant = null;
+    p.state = 'dodge';
+    p.defenseMove = move;
+    p.stateTime = 0;
+    p.stateDuration = move === 'roll' ? 0.38 : move === 'duck' ? 0.32 : 0.3;
+    p.dodgeCooldown = 0.42;
+
+    const sideAngle = p.yaw + Math.PI / 2;
+    const fwdX = Math.sin(p.yaw);
+    const fwdZ = Math.cos(p.yaw);
+    if (move === 'slip_left') {
+      p.dodgeSign = -1;
+      p.dodgeDirX = -Math.sin(sideAngle);
+      p.dodgeDirZ = -Math.cos(sideAngle);
+    } else if (move === 'slip_right') {
+      p.dodgeSign = 1;
+      p.dodgeDirX = Math.sin(sideAngle);
+      p.dodgeDirZ = Math.cos(sideAngle);
+    } else if (move === 'roll') {
+      const rollSign = joyX < -0.2 ? -1 : joyX > 0.2 ? 1 : this.defenseMoveCycle % 2 === 0 ? 1 : -1;
+      p.dodgeSign = rollSign;
+      p.dodgeDirX = Math.sin(sideAngle) * rollSign * 0.85 - fwdX * 0.32;
+      p.dodgeDirZ = Math.cos(sideAngle) * rollSign * 0.85 - fwdZ * 0.32;
+    } else {
+      p.dodgeSign = 1;
+      p.dodgeDirX = -fwdX;
+      p.dodgeDirZ = -fwdZ;
+    }
+
+    p.energy = Math.max(0, p.energy - 6);
+    p.staminaRegenDelay = 0.42;
+    this.sound.playWhoosh(move === 'roll' ? 0.96 : 1.32);
+    this.lastMoveLabel = label.replace('!', '');
+    return label;
   }
 
   private isActionHeld(action: ControlAction): boolean {
@@ -1503,6 +1659,7 @@ export class FightingGameEngine {
       | 'miss'
       | 'damage'
       | 'knockback'
+      | 'idle_taunt'
       | 'round_win'
       | 'match_win'
       | 'victory_ludo'
@@ -1510,14 +1667,43 @@ export class FightingGameEngine {
     force = false,
     speakerFighterId?: FighterId
   ) {
-    const cooldown = bucket === 'damage' ? 3.2 : bucket === 'knockback' ? 2.8 : 4.6;
-    if (!force && this.elapsedTime - this.lastPlayerDialogueTime < cooldown) return;
-    if (!force && bucket !== 'knockback' && Math.random() > (bucket === 'damage' ? 0.5 : 0.42)) return;
+    const resolvedSpeakerId = speakerFighterId ?? this.p1.fighterId;
+    const speakerSlot: 'player' | 'opponent' =
+      resolvedSpeakerId === this.p2.fighterId && resolvedSpeakerId !== this.p1.fighterId
+        ? 'opponent'
+        : 'player';
+
+    if (!force) {
+      const globalCooldown =
+        bucket === 'damage'
+          ? 9.0
+          : bucket === 'knockback'
+          ? 10.5
+          : bucket === 'miss'
+          ? 11.0
+          : 9.5;
+      if (this.elapsedTime - this.lastPlayerDialogueTime < globalCooldown) return;
+      if (this.elapsedTime - this.lastVoiceTimeByFighter[speakerSlot] < 11.0) return;
+
+      const chance =
+        bucket === 'knockback'
+          ? 0.55
+          : bucket === 'damage'
+          ? 0.28
+          : bucket === 'taunt'
+          ? 0.25
+          : bucket === 'miss'
+          ? 0.24
+          : 0.22;
+      if (Math.random() > chance) return;
+    }
+
     this.lastPlayerDialogueTime = this.elapsedTime;
+    this.lastVoiceTimeByFighter[speakerSlot] = this.elapsedTime;
     const entry = this.sound.pickNonRepeating(`player_${bucket}`, BENGALI_PLAYER_DIALOGUE[bucket]);
-    const gender = this.getSpeakerGender(speakerFighterId ?? this.p1.fighterId);
-    // Pure audible Bengali player voiceover (no text-only subtitle!)
-    this.sound.speakCategory('player_voice', entry, force, gender);
+    const gender = this.getSpeakerGender(resolvedSpeakerId);
+    // Pure audible Bengali player voiceover with unique per-character voice identity
+    this.sound.speakCategory('player_voice', entry, force, gender, resolvedSpeakerId);
   }
 
   private maybeTriggerCrowdReaction(
@@ -1528,11 +1714,11 @@ export class FightingGameEngine {
   ) {
     this.crowdExcitement = Math.min(1, this.crowdExcitement + (heavy ? 0.52 : 0.26));
     if (kind === 'negative') {
-      if (Math.random() > 0.55) return;
+      if (Math.random() > 0.45) return;
       const entry = this.sound.pickNonRepeating('crowd_negative', BENGALI_CROWD_NEGATIVE);
       // Real teasing Bengali crowd shout (heard aloud, NOT displayed as subtitle!)
       this.sound.speakCategory('crowd_negative', entry);
-      if (Math.random() < 0.5) {
+      if (Math.random() < 0.24) {
         const defenderId = actorFighterId === this.p1.fighterId ? this.p2.fighterId : this.p1.fighterId;
         this.maybeTriggerPlayerDialogue('miss', false, defenderId);
       }
@@ -1554,13 +1740,13 @@ export class FightingGameEngine {
         ...this.getEntryUrls(primary),
         ...this.getEntryUrls(secondary),
       ];
-      if (actorFighterId && FEMALE_FIGHTER_IDS.has(actorFighterId)) {
-        burstUrls.splice(1, 0, '/audio/bengali/crowd/marun_didi_m1.wav');
-      }
       this.sound.playCrowdBurst(
         burstUrls,
         eventType === 'match_win' ? 1.0 : eventType === 'knockdown' ? 0.92 : 0.78
       );
+      if (actorFighterId && FEMALE_FIGHTER_IDS.has(actorFighterId) && !this.sound.isDialogueBusy()) {
+        this.sound.speakCategory('crowd_character', BENGALI_CROWD_CHARACTER.mamata[0], true);
+      }
       return;
     }
 
@@ -1730,6 +1916,9 @@ export class FightingGameEngine {
   ) {
     const style = FIGHTING_STYLES[actor.style];
     const dist = this.distanceBetween(actor, target);
+    if (actor.id === 'player') {
+      this.playerIdleTimer = 0;
+    }
 
     // 0. Exact 1.0-second instant Takedown Escape check (NO random chance — pure input timing!)
     if (this.takedownEscapeActive && this.takedownEscapeTimer > 0 && action === 'escape') {
@@ -1737,6 +1926,22 @@ export class FightingGameEngine {
         this.resolveTakedownEscape(actor, this.takedownAttacker);
         return;
       }
+    }
+
+    // Prevent movement/attack inputs from interrupting locked transition animations (takedown, knockdown, get-up, hitstun)
+    if (
+      actor.state === 'takedown_atk' ||
+      actor.state === 'takedown_def' ||
+      actor.state === 'takedown_escape' ||
+      actor.state === 'knockdown' ||
+      actor.state === 'get_up' ||
+      actor.state === 'hitstun' ||
+      actor.state === 'standup' ||
+      actor.state === 'ground_escape' ||
+      actor.state === 'ground_recovery' ||
+      actor.state === 'ko'
+    ) {
+      return;
     }
 
     // 1. Opposing Submission vs Escape Tug-of-War Duel (fast & responsive, ZERO auto-fill!)
@@ -1916,6 +2121,7 @@ export class FightingGameEngine {
             ? 1
             : -1;
         actor.dodgeSign = sign;
+        actor.defenseMove = sign < 0 ? 'slip_left' : 'slip_right';
         const sideAngle = actor.yaw + Math.PI / 2;
         actor.dodgeDirX = Math.sin(sideAngle) * sign;
         actor.dodgeDirZ = Math.cos(sideAngle) * sign;
@@ -1947,16 +2153,31 @@ export class FightingGameEngine {
     }
 
     if (action === 'takedown') {
+      const targetBusy =
+        this.takedownEscapeActive ||
+        target.state === 'takedown_atk' ||
+        target.state === 'takedown_def' ||
+        target.state === 'takedown_escape' ||
+        target.state === 'ground_top' ||
+        target.state === 'ground_bottom' ||
+        target.state === 'ground_defense' ||
+        target.state === 'ground_strike' ||
+        target.state === 'submission_atk' ||
+        target.state === 'submission_def' ||
+        target.state === 'knockdown' ||
+        target.state === 'get_up' ||
+        target.state === 'ko';
+      if (targetBusy) return;
       if (dist <= 1.85) {
         this.beginTakedown(actor, target);
       } else {
         this.faceOpponent(actor, target);
         actor.state = 'takedown_atk';
         actor.stateTime = 0;
-        actor.stateDuration = 0.48;
+        actor.stateDuration = 0.44;
         actor.takedownType = 'level_change';
-        actor.vx = Math.sin(actor.yaw) * 5.2;
-        actor.vz = Math.cos(actor.yaw) * 5.2;
+        actor.vx = Math.sin(actor.yaw) * 3.8;
+        actor.vz = Math.cos(actor.yaw) * 3.8;
         this.sound.playWhoosh(0.8);
       }
       return;
@@ -2033,13 +2254,22 @@ export class FightingGameEngine {
   }
 
   private snapClinchSpacing(a: FighterRuntimeState, b: FighterRuntimeState, spacing: number) {
-    const midX = (a.x + b.x) * 0.5;
-    const midZ = (a.z + b.z) * 0.5;
+    let midX = (a.x + b.x) * 0.5;
+    let midZ = (a.z + b.z) * 0.5;
     const dx = b.x - a.x;
     const dz = b.z - a.z;
     const len = Math.max(0.01, Math.hypot(dx, dz));
     const nx = dx / len;
     const nz = dz / len;
+
+    // Keep the pair midpoint safely inside the arena so neither fighter clips out during takedowns/ground holds
+    const safeMidR = Math.max(0.5, this.getArenaRadius() - 0.85 - spacing * 0.5);
+    const midDist = Math.hypot(midX, midZ);
+    if (midDist > safeMidR) {
+      midX = (midX / midDist) * safeMidR;
+      midZ = (midZ / midDist) * safeMidR;
+    }
+
     a.x = midX - nx * (spacing * 0.5);
     a.z = midZ - nz * (spacing * 0.5);
     b.x = midX + nx * (spacing * 0.5);
@@ -2050,9 +2280,31 @@ export class FightingGameEngine {
 
   private beginTakedown(actor: FighterRuntimeState, target: FighterRuntimeState) {
     const style = FIGHTING_STYLES[actor.style];
-    this.faceOpponent(actor, target);
-    this.faceOpponent(target, actor);
-    this.snapClinchSpacing(actor, target, 1.05);
+    const floorY = this.getFloorY();
+    const tdSpacing = style.preferredTakedown === 'judo_throw' ? 0.88 : 1.0;
+
+    // Stop all residual movement/lunge velocity so takedown executes cleanly in place
+    actor.vx = 0;
+    actor.vz = 0;
+    actor.vy = 0;
+    actor.y = floorY;
+    actor.isGrounded = true;
+    actor.moveBlend = 0;
+    actor.bufferedAction = null;
+    actor.blocking = false;
+    actor.activeStrike = null;
+
+    target.vx = 0;
+    target.vz = 0;
+    target.vy = 0;
+    target.y = floorY;
+    target.isGrounded = true;
+    target.moveBlend = 0;
+    target.bufferedAction = null;
+    target.blocking = false;
+    target.activeStrike = null;
+
+    this.snapClinchSpacing(actor, target, tdSpacing);
     actor.state = 'takedown_atk';
     actor.stateTime = 0;
     actor.stateDuration = TAKEDOWN_ESCAPE_DURATION + 0.05;
@@ -2062,9 +2314,6 @@ export class FightingGameEngine {
     target.stateDuration = TAKEDOWN_ESCAPE_DURATION + 0.05;
     target.takedownType = style.preferredTakedown;
     actor.energy = Math.max(0, actor.energy - 14);
-    actor.activeStrike = null;
-    target.activeStrike = null;
-    target.blocking = false;
 
     // Start exact 1.0-second instant-escape window
     this.takedownEscapeActive = true;
@@ -2104,6 +2353,7 @@ export class FightingGameEngine {
   }
 
   private resolveTakedownEscape(defender: FighterRuntimeState, attacker: FighterRuntimeState) {
+    const floorY = this.getFloorY();
     this.takedownEscapeActive = false;
     this.takedownEscapeTimer = 0;
     this.takedownEscapeDefenderIsPlayer = false;
@@ -2114,21 +2364,30 @@ export class FightingGameEngine {
     defender.escapesCompleted += 1;
     defender.state = 'takedown_escape';
     defender.stateTime = 0;
-    defender.stateDuration = 0.52;
+    defender.stateDuration = 0.48;
+    defender.y = floorY;
+    defender.vy = 0;
+    defender.isGrounded = true;
+    defender.bufferedAction = null;
     attacker.state = 'takedown_escape';
     attacker.stateTime = 0;
-    attacker.stateDuration = 0.52;
+    attacker.stateDuration = 0.48;
+    attacker.y = floorY;
+    attacker.vy = 0;
+    attacker.isGrounded = true;
+    attacker.bufferedAction = null;
 
-    // Real push-off separation so fighters cleanly break out standing
+    // Clean, controlled separation impulse so fighters break apart naturally within arena range
+    this.snapClinchSpacing(attacker, defender, 1.05);
     const dx = attacker.x - defender.x;
     const dz = attacker.z - defender.z;
     const len = Math.max(0.01, Math.hypot(dx, dz));
     const nx = dx / len;
     const nz = dz / len;
-    attacker.vx = nx * 4.4;
-    attacker.vz = nz * 4.4;
-    defender.vx = -nx * 2.2;
-    defender.vz = -nz * 2.2;
+    attacker.vx = nx * 2.2;
+    attacker.vz = nz * 2.2;
+    defender.vx = -nx * 1.1;
+    defender.vz = -nz * 1.1;
 
     this.sound.playTakedownEscape();
     this.sound.speakCategory('referee_warning', BENGALI_REFEREE_CALLOUTS.takedownEscape);
@@ -2208,10 +2467,10 @@ export class FightingGameEngine {
     const len = Math.max(0.01, Math.hypot(dx, dz));
     const nx = dx / len;
     const nz = dz / len;
-    attacker.vx = nx * 4.2;
-    attacker.vz = nz * 4.2;
-    defender.vx = -nx * 1.8;
-    defender.vz = -nz * 1.8;
+    attacker.vx = nx * 2.4;
+    attacker.vz = nz * 2.4;
+    defender.vx = -nx * 1.1;
+    defender.vz = -nz * 1.1;
 
     this.sound.playTakedownEscape();
     this.bannerText = 'ESCAPED!';
@@ -2281,17 +2540,19 @@ export class FightingGameEngine {
 
   private standUpPair(a: FighterRuntimeState, b: FighterRuntimeState) {
     const floorY = this.getFloorY();
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const len = Math.max(0.01, Math.hypot(dx, dz));
-    const midX = (a.x + b.x) * 0.5;
-    const midZ = (a.z + b.z) * 0.5;
-    a.x = midX - (dx / len) * 0.95;
-    a.z = midZ - (dz / len) * 0.95;
-    b.x = midX + (dx / len) * 0.95;
-    b.z = midZ + (dz / len) * 0.95;
+    this.snapClinchSpacing(a, b, 1.45);
     a.y = floorY;
     b.y = floorY;
+    a.vx = 0;
+    a.vz = 0;
+    a.vy = 0;
+    b.vx = 0;
+    b.vz = 0;
+    b.vy = 0;
+    a.isGrounded = true;
+    b.isGrounded = true;
+    a.bufferedAction = null;
+    b.bufferedAction = null;
     a.state = 'standup';
     a.stateTime = 0;
     a.stateDuration = 0.36;
@@ -2300,8 +2561,6 @@ export class FightingGameEngine {
     b.stateDuration = 0.36;
     a.isTop = false;
     b.isTop = false;
-    this.faceOpponent(a, b);
-    this.faceOpponent(b, a);
     this.refereeCallout = '';
   }
 
@@ -2444,9 +2703,18 @@ export class FightingGameEngine {
       contactY = THREE.MathUtils.clamp(_limbWorld.y, floorY + 0.35, floorY + defHeight);
     }
 
-    // 4. Valid dodge evasion
+    // 4. Valid dodge / head-movement evasion
     if (defender.state === 'dodge') {
-      if (attacker.id === 'player') this.lastMoveLabel = 'Evaded!';
+      const dm = defender.defenseMove;
+      const evadeLabel =
+        dm === 'roll' ? 'Rolled!' : dm === 'slip_left' || dm === 'slip_right' ? 'Slipped!' : dm === 'duck' ? 'Ducked!' : 'Evaded!';
+      if (defender.id === 'player') {
+        this.lastMoveLabel = evadeLabel;
+        defender.energy = Math.min(defender.maxEnergy, defender.energy + 3.5);
+        this.sound.playWhoosh(1.42);
+      } else if (attacker.id === 'player') {
+        this.lastMoveLabel = evadeLabel;
+      }
       return true;
     }
 
@@ -2564,10 +2832,10 @@ export class FightingGameEngine {
         this.spawnImpactBurst(midX, midY, midZ, 0xfbbf24, 18, 1.35);
         this.lastMoveLabel = 'Knockdown!';
         this.maybeTriggerCrowdReaction(true, 'positive', attacker.fighterId, 'knockdown');
-        // Knockback/Knockdown angry Bengali reaction by the fighter who got knocked back!
-        if (this.elapsedTime - this.lastKnockbackVoiceTime >= 3.2) {
+        // Occasional angry Bengali reaction on knockdown (non-forced, respecting cooldowns & variety)
+        if (this.elapsedTime - this.lastKnockbackVoiceTime >= 10.5) {
           this.lastKnockbackVoiceTime = this.elapsedTime;
-          this.maybeTriggerPlayerDialogue('knockback', true, defender.fighterId);
+          this.maybeTriggerPlayerDialogue('knockback', false, defender.fighterId);
         }
       } else {
         defender.state = 'hitstun';
@@ -2580,17 +2848,17 @@ export class FightingGameEngine {
         const ev: 'punch' | 'kick' | 'combo' | 'close_fight' =
           attacker.comboCount >= 3 ? 'combo' : closeFight ? 'close_fight' : isKickStrike ? 'kick' : 'punch';
         this.maybeTriggerCrowdReaction(isHeavy, 'positive', attacker.fighterId, ev);
-        // Strong knockback hit triggers knockback voice (force priority, deduped); repeated hits trigger random damage voice
-        if (timing.knockback >= 3.6 && this.elapsedTime - this.lastKnockbackVoiceTime >= 3.0) {
+        // Occasional non-spammy Bengali combat/damage dialogue (never forced mid-fight!)
+        if (timing.knockback >= 3.6 && this.elapsedTime - this.lastKnockbackVoiceTime >= 10.5) {
           this.lastKnockbackVoiceTime = this.elapsedTime;
-          this.maybeTriggerPlayerDialogue('knockback', true, defender.fighterId);
+          this.maybeTriggerPlayerDialogue('knockback', false, defender.fighterId);
         } else if (
-          this.elapsedTime - this.lastDamageVoiceTime >= 2.6 &&
-          (defender.consecutiveHitsTaken >= 2 || Math.random() < 0.28)
+          this.elapsedTime - this.lastDamageVoiceTime >= 9.5 &&
+          (defender.consecutiveHitsTaken >= 2 || isHeavy)
         ) {
           this.lastDamageVoiceTime = this.elapsedTime;
-          this.maybeTriggerPlayerDialogue('damage', true, defender.fighterId);
-        } else if (attacker.comboCount >= 2 || isHeavy) {
+          this.maybeTriggerPlayerDialogue('damage', false, defender.fighterId);
+        } else if (attacker.comboCount >= 3 || (isHeavy && Math.random() < 0.35)) {
           this.maybeTriggerPlayerDialogue(isHeavy ? 'taunt' : 'combat', false, attacker.fighterId);
         }
       }
@@ -2633,7 +2901,13 @@ export class FightingGameEngine {
 
     // Real contact with the referee!
     this.refereeHitTimer = 1.75;
-    const warning = this.sound.pickNonRepeating('referee_warning', BENGALI_REFEREE_WARNINGS);
+    const playComplaint = this.elapsedTime - this.lastRefComplaintTime >= 8.0;
+    const warning = playComplaint
+      ? BENGALI_REFEREE_HIT_COMPLAINT
+      : this.sound.pickNonRepeating('referee_warning', BENGALI_REFEREE_WARNINGS);
+    if (playComplaint) {
+      this.lastRefComplaintTime = this.elapsedTime;
+    }
     this.sound.playHit('medium');
     this.sound.playRefereeWarningTone();
     this.sound.speakCategory('referee_warning', warning, true);
@@ -2730,15 +3004,21 @@ export class FightingGameEngine {
       this.maybeTriggerCrowdReaction(true, 'positive', matchWinnerId, 'match_win');
       window.setTimeout(() => {
         if (this.phase === 'victory') {
-          if (overallWinner === 'player' || overallWinner === 'opponent') {
-            // Winner speaks the signature Ludo trash-talk line (always on Submission win, featured on all match wins!)
+          if (overallWinner === 'player') {
             this.maybeTriggerPlayerDialogue(
               method === 'Submission' ? 'victory_ludo' : 'match_win',
               true,
               matchWinnerId
             );
           } else {
-            this.maybeTriggerPlayerDialogue('defeat', true, this.p1.fighterId);
+            // Player lost: play the exact losing taunt ("বাড়ি গিয়ে লুডো খেল!") via opponent's voice
+            this.sound.speakCategory(
+              'player_voice',
+              BENGALI_PLAYER_DIALOGUE.defeat[0],
+              true,
+              this.getSpeakerGender(this.p2.fighterId),
+              this.p2.fighterId
+            );
           }
         }
       }, 950);
@@ -3604,17 +3884,27 @@ export class FightingGameEngine {
       }
     }
 
-    // Dodge motion
+    // Dodge / head-movement motion (slips stay tight in boxing range; dashes burst further)
     if (f.state === 'dodge') {
-      f.vx = f.dodgeDirX * 5.8;
-      f.vz = f.dodgeDirZ * 5.8;
+      const dm = f.defenseMove;
+      const spd =
+        dm === 'slip_left' || dm === 'slip_right'
+          ? 2.15
+          : dm === 'roll'
+          ? 2.65
+          : dm === 'duck'
+          ? 1.45
+          : 5.8;
+      f.vx = f.dodgeDirX * spd;
+      f.vz = f.dodgeDirZ * spd;
     }
 
-    // Delta-time friction on hitstun / strike / escape push-back states
+    // Delta-time friction on hitstun / strike / level-change shoot / escape push-back states
     if (
       f.state === 'hitstun' ||
       f.state === 'strike' ||
       f.state === 'weapon_strike' ||
+      f.state === 'takedown_atk' ||
       f.state === 'takedown_escape' ||
       f.state === 'ground_escape' ||
       f.state === 'ground_recovery'
@@ -3627,6 +3917,8 @@ export class FightingGameEngine {
     if (f.state === 'takedown_atk' && f.stateTime >= f.stateDuration) {
       if (f.takedownType === 'level_change') {
         f.state = 'idle';
+        f.vx = 0;
+        f.vz = 0;
       } else if (this.takedownEscapeActive && this.takedownAttacker === f) {
         // Fallback safety in case state timer finishes before loop countdown
         this.completeTakedownToMount(f, other);
@@ -3643,6 +3935,11 @@ export class FightingGameEngine {
       f.state = 'get_up';
       f.stateTime = 0;
       f.stateDuration = 0.62;
+      // Occasional angry Bengali recovery line when standing back up from a knockdown
+      if (this.elapsedTime - this.lastGetUpVoiceTime >= 11.5 && Math.random() < 0.45) {
+        this.lastGetUpVoiceTime = this.elapsedTime;
+        this.maybeTriggerPlayerDialogue('knockback', false, f.fighterId);
+      }
     } else if (f.state === 'ground_escape' && f.stateTime >= f.stateDuration) {
       f.state = 'ground_recovery';
       f.stateTime = 0;
@@ -3674,8 +3971,10 @@ export class FightingGameEngine {
       }
     }
 
-    // Apply position integration (only when not locked to ground/clinch/sub)
+    // Apply position integration (only when not locked to takedown/ground/clinch/sub)
     const locked =
+      (f.state === 'takedown_atk' && f.takedownType !== 'level_change') ||
+      f.state === 'takedown_def' ||
       f.state === 'ground_top' ||
       f.state === 'ground_bottom' ||
       f.state === 'ground_defense' ||
@@ -3719,8 +4018,17 @@ export class FightingGameEngine {
   }
 
   private synchronizePairedStates() {
-    // Keep paired fighters synchronized seamlessly with zero teleporting!
-    if (this.p1.state === 'clinch_hold' && this.p2.state === 'clinch_hold') {
+    // Keep paired fighters synchronized seamlessly with zero drifting or teleporting!
+    if (this.takedownEscapeActive && this.takedownAttacker && this.takedownDefender) {
+      const tdSpacing = this.takedownAttacker.takedownType === 'judo_throw' ? 0.88 : 1.0;
+      this.takedownAttacker.vx = 0;
+      this.takedownAttacker.vz = 0;
+      this.takedownDefender.vx = 0;
+      this.takedownDefender.vz = 0;
+      this.takedownAttacker.y = this.getFloorY();
+      this.takedownDefender.y = this.getFloorY();
+      this.snapClinchSpacing(this.takedownAttacker, this.takedownDefender, tdSpacing);
+    } else if (this.p1.state === 'clinch_hold' && this.p2.state === 'clinch_hold') {
       this.snapClinchSpacing(this.p1, this.p2, 0.92);
     } else if (
       this.p1.state === 'ground_top' ||
@@ -3889,6 +4197,38 @@ export class FightingGameEngine {
       this.stepFighterPhysics(this.p1, this.p2, dt);
       this.stepFighterPhysics(this.p2, this.p1, dt);
       this.synchronizePairedStates();
+
+      // Special Idle Player Detection: if player stays completely stationary/inactive for ~5s,
+      // opponent mocks them with "ভয় পেয়ে গেলি?" (10s cooldown, no dialogue overlap)
+      const isPlayerActive =
+        this.heldKeys.size > 0 ||
+        Math.hypot(this.virtualMoveX, this.virtualMoveY) > 0.1 ||
+        Math.hypot(this.padMoveX, this.padMoveY) > 0.2 ||
+        this.touchBlockHeld ||
+        this.p1.blocking ||
+        this.p1.state !== 'idle' ||
+        Math.hypot(this.p1.vx, this.p1.vz) > 0.25;
+      const inSpecialState =
+        this.submissionActive ||
+        this.takedownEscapeActive ||
+        this.p1.state === 'ko' ||
+        this.p2.state === 'ko';
+      if (isPlayerActive || inSpecialState) {
+        this.playerIdleTimer = 0;
+      } else {
+        this.playerIdleTimer += dt;
+        const opponentCanTaunt = this.p2.state === 'idle' || this.p2.state === 'move';
+        if (
+          this.playerIdleTimer >= 5.0 &&
+          this.elapsedTime - this.lastIdleTauntTime >= 10.0 &&
+          opponentCanTaunt &&
+          !this.sound.isDialogueBusy()
+        ) {
+          this.lastIdleTauntTime = this.elapsedTime;
+          this.playerIdleTimer = 0;
+          this.maybeTriggerPlayerDialogue('idle_taunt', true, this.p2.fighterId);
+        }
+      }
     }
 
     // Update visuals
