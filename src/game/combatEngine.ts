@@ -273,7 +273,7 @@ export class FightingGameEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.1;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -334,10 +334,10 @@ export class FightingGameEngine {
   }
 
   private setupLighting() {
-    this.hemiLight = new THREE.HemisphereLight(0xbdd7ff, 0x3b3127, 0.9);
+    this.hemiLight = new THREE.HemisphereLight(0xc2dcff, 0x3b3026, 0.88);
     this.scene.add(this.hemiLight);
 
-    this.keyLight = new THREE.DirectionalLight(0xfff1d6, 2.1);
+    this.keyLight = new THREE.DirectionalLight(0xfff2dc, 2.35);
     this.keyLight.position.set(7, 13, 8);
     this.keyLight.castShadow = !this.isSoftwareGl;
     this.keyLight.shadow.mapSize.width = 1024;
@@ -350,15 +350,15 @@ export class FightingGameEngine {
     this.keyLight.shadow.camera.near = 1;
     this.keyLight.shadow.camera.far = 36;
     this.keyLight.shadow.bias = -0.0005;
-    this.keyLight.shadow.normalBias = 0.02;
+    this.keyLight.shadow.normalBias = 0.018;
     this.scene.add(this.keyLight);
 
-    this.fillLight = new THREE.DirectionalLight(0x9ec5ff, 0.72);
+    this.fillLight = new THREE.DirectionalLight(0x96c2ff, 0.62);
     this.fillLight.position.set(-8, 6, 5);
     this.scene.add(this.fillLight);
 
-    this.rimLight = new THREE.DirectionalLight(0xffcb88, 0.95);
-    this.rimLight.position.set(0, 7, -10);
+    this.rimLight = new THREE.DirectionalLight(0xffd08e, 1.35);
+    this.rimLight.position.set(0, 7.5, -10);
     this.scene.add(this.rimLight);
   }
 
@@ -2808,8 +2808,33 @@ export class FightingGameEngine {
       const pushX = defender.x - attacker.x;
       const pushZ = defender.z - attacker.z;
       const plen = Math.max(0.01, Math.hypot(pushX, pushZ));
-      defender.vx = (pushX / plen) * timing.knockback;
-      defender.vz = (pushZ / plen) * timing.knockback;
+      const landedStrike = attacker.activeStrike;
+      const isPushKick = landedStrike === 'front_kick' || landedStrike === 'teep_kick';
+      const kbBoost = isPushKick ? 1.48 : 1.0;
+      defender.vx = (pushX / plen) * timing.knockback * kbBoost;
+      defender.vz = (pushZ / plen) * timing.knockback * kbBoost;
+      defender.hitReaction =
+        isPushKick
+          ? 'push'
+          : landedStrike === 'low_kick' || landedStrike === 'sanda_sweep'
+          ? 'leg'
+          : landedStrike === 'body_shot' ||
+            landedStrike === 'roundhouse_kick' ||
+            landedStrike === 'side_kick' ||
+            landedStrike === 'back_kick' ||
+            landedStrike === 'knee' ||
+            landedStrike === 'clinch_knee'
+          ? 'body'
+          : landedStrike === 'left_hook' || landedStrike === 'back_fist'
+          ? 'head_left'
+          : landedStrike === 'right_hook' ||
+            landedStrike === 'high_kick' ||
+            landedStrike === 'spinning_kick' ||
+            landedStrike === 'spinning_back_fist' ||
+            landedStrike === 'elbow' ||
+            landedStrike === 'turning_kick_180'
+          ? 'head_right'
+          : 'head_back';
       defender.activeStrike = null;
       defender.blocking = false;
       defender.stateTime = 0;
@@ -3358,16 +3383,23 @@ export class FightingGameEngine {
       return;
     }
 
-    // 6. Dynamic MMA footwork & range management (no lazy idle loops!)
+    // 6. Dynamic MMA footwork & range management (actively closes distance on idle players!)
+    const playerIdlePressure = this.playerIdleTimer >= 1.1 && ai.energy >= 32;
     this.aiFootworkTimer -= dt;
-    if (this.aiFootworkTimer <= 0) {
-      this.aiFootworkTimer = diffSpec.id === 'hard' ? 0.36 + Math.random() * 0.42 : 0.55 + Math.random() * 0.7;
+    if (this.aiFootworkTimer <= 0 || (playerIdlePressure && this.aiDesiredRange > 1.24)) {
+      this.aiFootworkTimer = playerIdlePressure
+        ? 0.28 + Math.random() * 0.24
+        : diffSpec.id === 'hard'
+        ? 0.36 + Math.random() * 0.42
+        : 0.55 + Math.random() * 0.7;
       if (Math.random() < diffSpec.strafeSwitchProb) {
         this.aiStrafeDir = -this.aiStrafeDir;
       }
       const lowStaminaReset = ai.energy < 50;
       if (lowStaminaReset) {
         this.aiDesiredRange = 2.05 + Math.random() * 0.3;
+      } else if (playerIdlePressure) {
+        this.aiDesiredRange = 0.96 + Math.random() * 0.2;
       } else if (this.aiStyleMode === 'grappler') {
         this.aiDesiredRange = 0.95 + Math.random() * 0.2;
       } else if (this.aiStyleMode === 'counter') {
@@ -3495,17 +3527,20 @@ export class FightingGameEngine {
       this.aiComboQueue = [];
 
       const span = diffSpec.decisionMax - diffSpec.decisionMin;
+      const idlePaceMult = playerIdlePressure ? (diffSpec.id === 'hard' ? 0.52 : diffSpec.id === 'medium' ? 0.62 : 0.76) : 1.0;
       this.aiDecisionTimer =
-        (diffSpec.decisionMin + Math.random() * span) * (isLimitedStamina ? 1.35 : 1.0);
+        (diffSpec.decisionMin + Math.random() * span) * (isLimitedStamina ? 1.35 : 1.0) * idlePaceMult;
 
-      // Punish whiffed/recovering player attacks immediately!
+      // Punish whiffed/recovering OR idle players immediately!
       const playerWhiffed =
         (player.state === 'strike' || player.state === 'weapon_strike' || player.state === 'takedown_escape') &&
         player.stateDuration > 0 &&
         player.stateTime / player.stateDuration > 0.6;
       const effAttackProb = Math.min(
-        0.98,
-        diffSpec.attackProb * (isLimitedStamina ? 0.68 : 1.0) + (playerWhiffed ? 0.2 : 0)
+        0.99,
+        diffSpec.attackProb * (isLimitedStamina ? 0.68 : 1.0) +
+          (playerWhiffed ? 0.2 : 0) +
+          (playerIdlePressure ? 0.32 : 0)
       );
 
       if (dist <= maxAiAttackRange && hasStamina && Math.random() < effAttackProb) {
@@ -3573,34 +3608,40 @@ export class FightingGameEngine {
         }
         const moveKey = `${chosen}_${dir ?? ''}`;
         if (this.aiRecentMoves.includes(moveKey) && chosen === 'punch') {
-          this.handleFighterAction(ai, player, 'punch', 'down');
-          rememberAiMove('punch_down');
+          const altDir: AttackDirection = dir === 'down' ? 'left' : dir === 'left' ? 'right' : 'down';
+          this.handleFighterAction(ai, player, 'punch', altDir);
+          rememberAiMove(`punch_${altDir}`);
+        } else if (this.aiRecentMoves.includes(moveKey) && chosen === 'kick') {
+          const altKick: AttackDirection = dir === 'up_forward' ? 'right' : dir === 'right' ? 'forward' : 'up_forward';
+          this.handleFighterAction(ai, player, 'kick', altKick);
+          rememberAiMove(`kick_${altKick}`);
         } else {
           this.handleFighterAction(ai, player, chosen, dir);
           rememberAiMove(moveKey);
         }
 
-        // Queue fluid multi-hit MMA combinations only when stamina >= 75%
-        if (!isLimitedStamina && Math.random() < diffSpec.comboFollowupProb && (chosen === 'punch' || chosen === 'kick')) {
+        // Queue fluid multi-hit MMA combinations (guaranteed pressure chains against idle players when stamina allows!)
+        const effComboProb = playerIdlePressure ? Math.max(diffSpec.comboFollowupProb, 0.86) : diffSpec.comboFollowupProb;
+        if (!isLimitedStamina && Math.random() < effComboProb && (chosen === 'punch' || chosen === 'kick')) {
           if (chosen === 'punch') {
             this.aiComboQueue.push(
-              Math.random() < 0.54
+              Math.random() < 0.56
                 ? { action: 'kick', dir: pickKickDir(dist) }
                 : { action: 'punch', dir: pickPunchDir(false) }
             );
-            if (diffSpec.id === 'hard' && Math.random() < 0.68) {
+            if ((diffSpec.id === 'hard' || playerIdlePressure) && Math.random() < (playerIdlePressure ? 0.72 : 0.68)) {
               this.aiComboQueue.push(
-                style.category === 'Grappling' || this.aiStyleMode === 'grappler'
+                (style.category === 'Grappling' || this.aiStyleMode === 'grappler') && !playerIdlePressure
                   ? { action: 'takedown' }
                   : { action: 'kick', dir: pickKickDir(dist) }
               );
             } else if (diffSpec.id === 'medium' && Math.random() < 0.34) {
               this.aiComboQueue.push({ action: 'kick', dir: pickKickDir(dist) });
             }
-          } else if (diffSpec.id !== 'easy' && Math.random() < 0.58) {
+          } else if (diffSpec.id !== 'easy' && Math.random() < (playerIdlePressure ? 0.8 : 0.58)) {
             this.aiComboQueue.push({ action: 'punch', dir: pickPunchDir(false) });
             if (diffSpec.id === 'hard' && Math.random() < 0.48) {
-              this.aiComboQueue.push({ action: 'takedown' });
+              this.aiComboQueue.push({ action: 'kick', dir: pickKickDir(dist) });
             }
           }
         }
@@ -3620,10 +3661,11 @@ export class FightingGameEngine {
       }
     }
 
-    // 9. Smooth responsive delta-time MMA footwork (continuous motion, minimal idle!)
+    // 9. Smooth responsive delta-time MMA footwork (continuous motion, faster forward close on idle players!)
     const styleSpeed = FIGHTING_STYLES[ai.style].speedMult * CHARACTERS[ai.fighterId].baseSpeed;
     const aiPerf = this.getStaminaPerf(ai.energy);
-    const baseSpd = (ai.blocking ? 2.1 : 3.65) * styleSpeed * diffSpec.moveSpeedMult * aiPerf.moveMult;
+    const pressureSpdBoost = playerIdlePressure ? 1.18 : 1.0;
+    const baseSpd = (ai.blocking ? 2.1 : 3.65) * styleSpeed * diffSpec.moveSpeedMult * aiPerf.moveMult * pressureSpdBoost;
     const dx = player.x - ai.x;
     const dz = player.z - ai.z;
     const len = Math.max(0.01, Math.hypot(dx, dz));
@@ -3638,7 +3680,7 @@ export class FightingGameEngine {
 
     if (dist > targetRange + 0.14) {
       radial = 1.0;
-      tangent = 0.32;
+      tangent = playerIdlePressure ? 0.16 : 0.32;
     } else if (dist < Math.max(0.92, targetRange - 0.28)) {
       radial = ai.energy < 20 ? -0.88 : -0.62;
       tangent = 0.66;

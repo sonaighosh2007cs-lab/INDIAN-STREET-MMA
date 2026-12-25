@@ -628,6 +628,7 @@ export interface FighterRuntimeState {
   landingTimer: number;
   dodgeSign: number;  // -1 left slip, +1 right slip
   defenseMove?: 'dash' | 'slip_left' | 'slip_right' | 'roll' | 'duck';
+  hitReaction?: 'head_left' | 'head_right' | 'head_back' | 'body' | 'push' | 'leg';
   prevIsGrounded: boolean;
   // Consecutive clean hit accumulation for deterministic combo knockdowns
   consecutiveHitsTaken: number;

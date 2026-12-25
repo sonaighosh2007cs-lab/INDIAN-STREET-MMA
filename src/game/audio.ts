@@ -38,6 +38,7 @@ const PRIORITY_PRELOAD_URLS = [
   '/audio/bengali/referee/sabdhane.wav',
   '/audio/bengali/referee/thamun.wav',
   '/audio/bengali/referee/amake_marben_na.wav',
+  '/audio/bengali/referee/nijeder_modhye_marpit.wav',
   '/audio/bengali/referee/niche_pore_gechhe.wav',
   '/audio/bengali/referee/hold_legechhe.wav',
   '/audio/bengali/referee/thamun_dariye_khelun.wav',
@@ -47,6 +48,8 @@ const PRIORITY_PRELOAD_URLS = [
   '/audio/bengali/referee/bhalo_bachale.wav',
   '/audio/bengali/crowd/marun_marun_m1.wav',
   '/audio/bengali/crowd/marun_marun_f1.wav',
+  '/audio/bengali/crowd/marun_pisi_m1.wav',
+  '/audio/bengali/crowd/marun_pisi_f1.wav',
   '/audio/bengali/crowd/darun_hochhe_m1.wav',
   '/audio/bengali/crowd/darun_hochhe_f1.wav',
   '/audio/bengali/crowd/heavy_marche_m1.wav',
@@ -88,6 +91,8 @@ const MALE_PLAYER_PRELOAD_URLS = [
   '/audio/bengali/player/taunt_dare_me_m.wav',
   '/audio/bengali/player/street_angry_1_m.wav',
   '/audio/bengali/player/street_taunt_2_m.wav',
+  '/audio/bengali/player/street_angry_3_m.wav',
+  '/audio/bengali/player/idle_taunt_m.wav',
 ];
 
 const FEMALE_PLAYER_PRELOAD_URLS = [
@@ -113,6 +118,9 @@ const FEMALE_PLAYER_PRELOAD_URLS = [
   '/audio/bengali/player/taunt_not_your_game_f.wav',
   '/audio/bengali/player/taunt_dare_me_f.wav',
   '/audio/bengali/player/street_angry_1_f.wav',
+  '/audio/bengali/player/street_taunt_2_f.wav',
+  '/audio/bengali/player/street_angry_3_f.wav',
+  '/audio/bengali/player/idle_taunt_f.wav',
 ];
 
 export class SoundEngine {
